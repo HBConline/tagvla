@@ -1,0 +1,17 @@
+{
+  "COM3": {
+    "low": 1841,
+    "high": 3287,
+    "start": 1840,
+    "closed_ticks": 2057,
+    "open_ticks": 3477
+  },
+  "COM4": {
+    "low": 1848,
+    "high": 3113,
+    "start": 2927,
+    "closed_ticks": 2035,
+    "open_ticks": 3277
+  },
+  "_labels": "open = HIGH ticks, closed = LOW ticks (two-point re-calib 2026-11-03, new tick frame)"
+}

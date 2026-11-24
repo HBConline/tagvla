@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VLA 学习舱 · 20 周路线</title>
+<style>
+  :root {
+    --bg: #0e1116; --panel: #161b22; --panel2: #1c232c;
+    --line: #2d3540; --text: #d6dde6; --dim: #8b98a5;
+    --accent: #4ea1ff; --green: #58c07a; --amber: #d9a441; --red: #e06c6c;
+    --code-bg: #10151b;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: var(--bg); color: var(--text); font: 15px/1.75 "Segoe UI", "Microsoft YaHei", sans-serif; }
+  code, pre { font-family: Consolas, "JetBrains Mono", monospace; }
+  a { color: var(--accent); text-decoration: none; }
+
+  nav {
+    position: sticky; top: 0; z-index: 10; background: rgba(14,17,22,.92);
+    border-bottom: 1px solid var(--line); backdrop-filter: blur(6px);
+  }
+  .nav-inner { max-width: 1080px; margin: 0 auto; padding: 10px 20px; display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+  .nav-inner b { margin-right: 12px; letter-spacing: 1px; }
+  .nav-inner a { padding: 3px 10px; border: 1px solid var(--line); border-radius: 4px; font-size: 13px; color: var(--dim); }
+  .nav-inner a:hover { color: var(--text); border-color: var(--accent); }
+
+  main { max-width: 1080px; margin: 0 auto; padding: 28px 20px 80px; }
+
+  .hero { border: 1px solid var(--line); background: linear-gradient(160deg, var(--panel), var(--panel2)); border-radius: 10px; padding: 26px 28px; margin-bottom: 26px; }
+  .hero h1 { font-size: 26px; margin-bottom: 6px; letter-spacing: 1px; }
+  .hero .sub { color: var(--dim); margin-bottom: 14px; }
+  .badges { display: flex; gap: 8px; flex-wrap: wrap; }
+  .badge { font-size: 12px; padding: 3px 10px; border-radius: 20px; border: 1px solid var(--line); color: var(--dim); }
+  .badge.local { border-color: var(--green); color: var(--green); }
+  .badge.cloud { border-color: var(--accent); color: var(--accent); }
+  .badge.real  { border-color: var(--amber); color: var(--amber); }
+  .badge.sim   { border-color: #b18cd9; color: #b18cd9; }
+
+  h2 { font-size: 19px; margin: 34px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); letter-spacing: 1px; }
+  h3 { font-size: 16px; margin: 18px 0 8px; }
+
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; margin-bottom: 14px; }
+  .phase-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .phase-head h3 { margin: 0; }
+  .phase-head .time { color: var(--amber); font-size: 13px; }
+  .bar { height: 5px; background: var(--panel2); border-radius: 3px; margin: 10px 0 4px; overflow: hidden; }
+  .bar-fill { height: 100%; width: 0; background: var(--green); border-radius: 3px; transition: width .25s; }
+  .bar-label { font-size: 12px; color: var(--dim); }
+
+  .tasks { list-style: none; margin-top: 12px; }
+  .tasks li { display: flex; gap: 10px; padding: 7px 8px; border-radius: 6px; align-items: flex-start; }
+  .tasks li:hover { background: var(--panel2); }
+  .tasks input[type=checkbox] { margin-top: 5px; accent-color: var(--green); cursor: pointer; flex-shrink: 0; }
+  .tasks .out { color: var(--green); font-size: 13px; }
+
+  .tag { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 3px; border: 1px solid var(--line); color: var(--dim); margin-left: 6px; vertical-align: 1px; }
+  .tag.local { border-color: var(--green); color: var(--green); }
+  .tag.cloud { border-color: var(--accent); color: var(--accent); }
+  .tag.real  { border-color: var(--amber); color: var(--amber); }
+
+  pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 16px; overflow-x: auto; margin: 12px 0; font-size: 13.5px; line-height: 1.6; }
+  .hint { border-left: 3px solid var(--accent); background: var(--panel2); padding: 10px 14px; margin: 12px 0; border-radius: 0 6px 6px 0; font-size: 14px; }
+  .warn { border-left-color: var(--red); }
+  .todo { border-left-color: var(--amber); }
+
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14px; }
+  th, td { border: 1px solid var(--line); padding: 8px 12px; text-align: left; }
+  th { background: var(--panel2); color: var(--dim); font-weight: 600; }
+
+  .lesson-meta { color: var(--dim); font-size: 13px; margin-bottom: 12px; }
+  .quiz { margin-top: 14px; }
+  .quiz li { margin-left: 20px; padding: 3px 0; }
+  details { margin-top: 10px; }
+  summary { cursor: pointer; color: var(--accent); font-size: 14px; }
+  footer { margin-top: 50px; color: var(--dim); font-size: 12px; border-top: 1px solid var(--line); padding-top: 14px; }
+</style>
+</head>
+<body>
+
+<nav><div class="nav-inner">
+  <b>VLA 学习舱</b>
+  <a href="#overview">总览</a>
+  <a href="#p0">P0 基础</a>
+  <a href="#p1">P1 机器人</a>
+  <a href="#p2">P2 模仿学习</a>
+  <a href="#p3">P3 RL+Isaac</a>
+  <a href="#p4">P4 VLA</a>
+  <a href="#p5">P5 Sim2Real</a>
+  <a href="#p6">P6 冲刺</a>
+  <a href="#papers">论文</a>
+  <a href="#cover">岗位自查</a>
+</div></nav>
+
+<main>
+
+<div class="hero">
+  <h1>VLA 求职学习路线</h1>
+  <div class="sub">目标岗位：纬致芯创 VLA 算法工程师 / 莫刻具身智能实习生 · 兼职 20 周 / 全职 10-12 周 · 学懂原理与跑通代码同权重</div>
+  <div class="badges">
+    <span class="badge local">本地 RTX 3050 4GB</span>
+    <span class="badge cloud">云 GPU ×2 窗口</span>
+    <span class="badge real">SO-ARM101 真机 + 双相机</span>
+    <span class="badge sim">MuJoCo 数字孪生</span>
+    <span class="badge">橙派（端侧故事）</span>
+  </div>
+</div>
+
+<h2 id="overview">总览 · 设备与红线</h2>
+<div class="panel">
+  <table>
+    <tr><th>设备</th><th>角色</th></tr>
+    <tr><td>本地 RTX 3050 4GB + Win11</td><td>小模型训练、推理、MuJoCo、标定、数据采集</td></tr>
+    <tr><td>云 GPU 24GB 级（按需租）</td><td>窗口 1 = Isaac Lab 训练（P3，约 2 周）；窗口 2 = SmolVLA 微调（P4，约 2 周）</td></tr>
+    <tr><td>SO-ARM101 从臂 + 腕/俯双相机</td><td>数据闭环主战场、评测部署</td></tr>
+    <tr><td>MuJoCo 数字孪生</td><td>仿真演示数据、Sim2Sim 验证</td></tr>
+    <tr><td>橙派（无 GPU）</td><td>不算力；可选端侧延伸（INT8 上板故事）</td></tr>
+  </table>
+  <div class="hint warn"><b>3050 红线：</b>不训 VLM/VLA 全参、不碰 7B+、Isaac Lab 不上本地。云租预算估 300-600 元。</div>
+</div>
+
+<h2 id="p0">P0 · 基础补课（3 周）</h2>
+<div class="phase" id="phase-p0">
+  <div class="panel">
+    <div class="phase-head"><h3>P0 基础补课</h3><span class="time">3 周</span><span class="tag local">本地 3050</span></div>
+    <div class="bar"><div class="bar-fill"></div></div><div class="bar-label"></div>
+    <ul class="tasks">
+      <li><input type="checkbox" data-id="p0-1"><span>PyTorch 基础：张量 / autograd / 训练循环 / DataLoader —《动手学深度学习》前 5 章 + pytorch.org 教程 <span class="tag local">本地</span><br><span class="out">产出：手写 CNN 训练 MNIST/CIFAR</span></span></li>
+      <li><input type="checkbox" data-id="p0-2"><span>miniGPT：照 nanoGPT 手写 Transformer 训练循环 <span class="tag local">本地</span><br><span class="out">产出：可跑的 miniGPT repo</span></span></li>
+      <li><input type="checkbox" data-id="p0-3"><span>数学速补（每周 3-5h 并行）：线代求导/特征值、概率期望/贝叶斯、SGD/Adam — 3Blue1Brown + 花书对应章</span></li>
+      <li><input type="checkbox" data-id="p0-4"><span>工程习惯：git flow、pytest、ruff、项目结构（全程保持）</span></li>
+      <li><input type="checkbox" data-id="p0-5"><span>conda 环境 vla（python 3.12，避 torch 兼容坑）+ torch/torchvision 安装验证</span></li>
+    </ul>
+    <details open>
+      <summary>第一课：张量 + autograd（2026-10-28 已讲）</summary>
+      <div class="lesson-meta">P0-L1 · 约 1 小时 · 只需要装好的 torch</div>
+
+      <h3>概念 1 · 张量 tensor</h3>
+      <p>张量 = 多维数组，和 numpy 的 ndarray 同构，但多两件事：<code>.to("cuda")</code> 搬上 GPU、求导追踪。形状 <code>.shape</code>、转置 <code>.T</code>、广播规则全同 numpy。</p>
+      <pre>x = torch.rand(100, 1)       # 100 行 1 列，[0,1) 均匀分布
+w = torch.zeros(1, 1)        # 全 0
+x @ w                        # 矩阵乘 @
+x.shape                      # torch.Size([100, 1])</pre>
+
+      <h3>概念 2 · autograd 自动求导</h3>
+      <p><code>requires_grad_()</code> 开追踪，之后所有由它算出的值都记在计算图里。<code>.backward()</code> 从结果反向传播，导数落在 <code>.grad</code>。本质就是链式法则，只是不用手推。</p>
+      <pre>x = torch.tensor(2.0, requires_grad=True)
+y = x ** 2 + 3 * x
+y.backward()
+print(x.grad)   # dy/dx = 2x+3 = 7</pre>
+
+      <h3>概念 3 · 训练循环骨架</h3>
+      <p>所有深度学习都是这四行的放大版：forward 算预测 → loss 算差距 → backward 求导 → 沿下坡走一步。区别只在网络大小和数据管道。</p>
+
+      <h3>练习 1 · 手写梯度下降拟合 y = 3x + 2</h3>
+      <pre>import torch
+
+# 数据
+x = torch.rand(100, 1)
+y = 3 * x + 2
+
+# 可学参数
+w = torch.zeros(1, 1, requires_grad=True)
+b = torch.zeros(1, requires_grad=True)
+
+lr = 0.1
+for step in range(200):
+    pred = x @ w + b                  # forward
+    loss = ((pred - y) ** 2).mean()   # MSE
+    loss.backward()                   # 求导
+
+    with torch.no_grad():             # 参数更新不入图
+        w -= lr * w.grad
+        b -= lr * b.grad
+        w.grad.zero_()                # 梯度不清零会累加
+        b.grad.zero_()
+
+    if step % 50 == 0:
+        print(step, loss.item(), w.item(), b.item())
+
+print("学到:", w.item(), b.item())    # 目标 ~3.0, ~2.0</pre>
+      <div class="hint">过关线：跑出 w≈3、b≈2，且能口头解释 <code>zero_()</code> 为什么必须、<code>no_grad</code> 为什么包参数更新。</div>
+
+      <div class="quiz">
+        <b>自测三题</b>
+        <ol>
+          <li>把 <code>lr</code> 改成 1.0 会发生什么？为什么？</li>
+          <li>删掉 <code>w.grad.zero_()</code> 两行，w 还会收敛吗？观察前 10 步打印。</li>
+          <li><code>loss.backward()</code> 调两次会报什么错？怎么解决？</li>
+        </ol>
+      </div>
+    </details>
+    <details>
+      <summary>第二课预告：手写 miniGPT（待更新）</summary>
+      <div class="hint todo">等 P0-练习 1 过关后开讲：Embedding → 多头注意力 → 前馈 → 训练循环。</div>
+    </details>
+  </div>
+</div>
+
+<h2 id="p1">P1 · 机器人基础 + 标定（2 周）</h2>
+<div class="phase" id="phase-p1">
+  <div class="panel">
+    <div class="phase-head"><h3>P1 机器人基础 + 标定</h3><span class="time">2 周</span><span class="tag real">真机</span><span class="tag local">本地</span></div>
+    <div class="bar"><div class="bar-fill"></div></div><div class="bar-label"></div>
+    <ul class="tasks">
+      <li><input type="checkbox" data-id="p1-1"><span>运动学：DH / 正逆解 / 雅可比 —《机器人学导论》Craig 前 4 章；对 SO-101 URDF 手推正解，写 <code>so101_fk.py</code> 用 <code>mj_forward</code> 验证 <span class="tag local">本地</span><br><span class="out">产出：正解脚本 + 手推笔记</span></span></li>
+      <li><input type="checkbox" data-id="p1-2"><span>相机内外参 + 手眼标定：棋盘格标定双相机内参（OpenCV），腕部相机 eye-in-hand 外参 <span class="tag real">真机</span><br><span class="out">产出：两份标定 yaml</span></span></li>
+      <li><input type="checkbox" data-id="p1-3"><span>LeRobot 官方舵机精确校准（替换 2048 瞎猜；竖直伸直标定的坑已踩过）</span></li>
+      <li><input type="checkbox" data-id="p1-4"><span>ROS2 入门：WSL2 + Ubuntu + Humble，node / topic / service / tf2 跑通；MoveIt 只看概念</span></li>
+      <li><input type="checkbox" data-id="p1-5"><span>运动控制基础：位置/速度/力矩控制、PID 直觉、轨迹插值</span></li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="p2">P2 · 模仿学习 + 真机数据闭环（3-4 周）</h2>
+<div class="phase" id="phase-p2">
+  <div class="panel">
+    <div class="phase-head"><h3>P2 模仿学习 + 数据闭环</h3><span class="time">3-4 周</span><span class="tag real">真机</span><span class="tag sim">MuJoCo</span><span class="tag local">本地/云</span></div>
+    <div class="bar"><div class="bar-fill"></div></div><div class="bar-label"></div>
+    <ul class="tasks">
+      <li><input type="checkbox" data-id="p2-1"><span>精读：Behavior Cloning、DAgger、ACT、Diffusion Policy <span class="tag local">本地</span></span></li>
+      <li><input type="checkbox" data-id="p2-2"><span><b>LeRobot 全流程（岗 1 硬需求原文）</b>：真机遥操作采 50-100 条抓放演示，数据规范 / 清洗 / 版本管理 <span class="tag real">真机</span><br><span class="out">产出：高质量演示数据集</span></span></li>
+      <li><input type="checkbox" data-id="p2-3"><span>训 ACT（Diffusion Policy 可选）：LeRobot 自带训练脚本，小配置本地 3050，OOM 开云 <br><span class="out">产出：真机小评测成功率</span></span></li>
+      <li><input type="checkbox" data-id="p2-4"><span>仿真演示数据混入：数字孪生采 sim 演示与真机数据混合增强 <span class="tag sim">MuJoCo</span></span></li>
+      <li><input type="checkbox" data-id="p2-5"><span>数据闭环概念（岗 1 加分）：遥操作示教方案设计、数据版本管理实践</span></li>
+    </ul>
+    <div class="hint todo">真机缺席预案：P2-2/2-3 顺延到真机到位后插队执行，其余照常。</div>
+  </div>
+</div>
+
+<h2 id="p3">P3 · 强化学习 + Isaac Lab（3 周）</h2>
+<div class="phase" id="phase-p3">
+  <div class="panel">
+    <div class="phase-head"><h3>P3 RL + Isaac Lab</h3><span class="time">3 周</span><span class="tag cloud">云 GPU 窗口 1</span><span class="tag sim">MuJoCo</span></div>
+    <div class="bar"><div class="bar-fill"></div></div><div class="bar-label"></div>
+    <ul class="tasks">
+      <li><input type="checkbox" data-id="p3-1"><span>RL 基础：Spinning Up 精读 PPO / SAC，Sutton &amp; Barto 13 / 17 章 <span class="tag local">本地</span></span></li>
+      <li><input type="checkbox" data-id="p3-2"><span>Isaac Lab 装机（云 Ubuntu）：KyleM73/so101_isaac reach 任务跑通 PPO <span class="tag cloud">云</span></span></li>
+      <li><input type="checkbox" data-id="p3-3"><span>课程学习 + 域随机化调 grasp 任务 <span class="tag cloud">云</span></span></li>
+      <li><input type="checkbox" data-id="p3-4"><span><b>Sim2Sim</b>：策略导出回本地 MuJoCo 验证打分——本项目终点线 <span class="tag sim">MuJoCo</span><br><span class="out">产出：跨引擎回放评测脚本</span></span></li>
+    </ul>
+    <details>
+      <summary>jumper 复现课：训练到真机的全链路（2026-10-30 已讲）</summary>
+      <div class="lesson-meta">P3-L0 · 约 30 分钟读完 · 对照 D:\jumper 在跑的 tripod 训练</div>
+
+      <h3>铁律 · 这条链上没有东西会大声报错</h3>
+      <p>关节顺序错、QoS 不配、步态时钟该门控却自由跑、摇杆缩放被页面抢算——每一个都产生"能跑但是错的"机器人，没有一个会报错。所以链路每一步都有<b>要看的输出行</b>，跳过 = 带着看不见的故障上机。这是整条链的设计哲学，也是它繁琐校验的来由。</p>
+
+      <h3>链路九步全景</h3>
+      <pre>1 装机     venv + pip install -e ".[dev]"（editable 必须：rl/ 无 __init__.py，刻意不许 sys.path 动手脚）
+           验证：train.py --list 出任务表 + pytest 绿
+2 训练     scripts/train.py --task jumper.tripod --num_envs 512 --backend warp
+           ├ mjlab 环境：obs 411 → act 20，50Hz，512 并行环境在 MuJoCo Warp GPU 上
+           ├ rsl_rl PPO 更新策略网络
+           └ 产物：logs/&lt;model&gt;/&lt;task&gt;/&lt;ts&gt;/model_&lt;N&gt;.pt（每 50 iter）+ TensorBoard
+           --resume 从最新档续；奖励看 command tracking（速度指令跟踪）
+3 回放     scripts/play.py --task jumper.tripod        # 不给 --checkpoint 取最新档
+4 导出     scripts/export.py --checkpoint .../model_&lt;N&gt;.pt
+           └ 产物：tasks/&lt;task&gt;/out/&lt;ts&gt;/ = actor.onnx + layout.json + 档案副本
+              （参考引导任务多一份 &lt;name&gt;.trajectory.json 录制轨迹，随策略走）
+5 控制契约 两文件合起来 = 手柄行为全部：
+           deploy/manifests.json 管"哪个键切进哪个模式"
+           tasks/&lt;task&gt;/controls.yaml 管"模式内摇杆干什么"
+           词汇表封闭（controller --vocabulary）；两半冲突 bundler 直接拒绝打包
+6 打包     scripts/deploy.py → out/bundle_&lt;ts&gt;/ 一状态机三宿主：
+           board = .rknn + aarch64 controller（docker 交叉编译）
+           web   = .onnx + controller.wasm
+           mjlab = .onnx + controller.so/.pyd（play --app 用）
+           .app = 同目录 zip，10.9MB 装下五模式
+7 双演练   play.py --app：真控制器进 mjlab 物理，和机器人同一份代码
+           浏览器传 .app：跑 wasm 控制器，只吃 ONNX（.rknn 效果只能上板量）
+8 上板体检 check_board.py（只读）：glibc / librknnrt / DDS soname / 关节名按名字比对
+9 真机三命令（前两个不碰总线）：
+           controller --dry-run          打印数字来源（摇杆缩放/DDS域/QoS）
+           controller --check-reference  重放 reference.json，obs/target 差必须 = 0
+           controller --machine          真开动</pre>
+
+      <h3>概念 1 · 为什么 export 有四道校验</h3>
+      <p>导出不是格式转换，是<b>契约构建</b>：deployable terms（每个观测项部署端控制器都建得出）、measurable（机器人身上真有传感器报告它——actor 观测 <code>base_lin_vel</code> 会在这里被拒，因为真机没有速度计）、ONNX 与 torch 数值一致、joint_limits 缺失即拒。宁可导出失败，不要带病出厂。</p>
+
+      <h3>概念 2 · --check-reference 是整条链存在的理由</h3>
+      <p>打包时录制一组 reference.json（构建机上的观测/目标帧），任何宿主重放比对：observation / target 的最坏差必须 ≈ 0（&gt;1e-6 就是真差异，不是舍入），<code>modeMismatches</code> 永远不可接受（状态机落错模式 = 另一台机器人，不是误差）。历史勘误：joint_torque "差 2 N·m"的旧故事上游已更正——舵机本来就回报力矩、控制器一直读它，2 N·m 是"真数 vs 不需要的重建"之间的缝。check-reference 的价值不变：把"三宿主算术一致"从假设变成测量。</p>
+
+      <h3>概念 3 · NPU 量化精度坑</h3>
+      <p>rknn 转换器和 onnxruntime 对数，不一致就拒写 .rknn。fp16 误差 ~1.1e-3；int8 实测 2.7e-1 ≈ <b>3.9° 关节误差</b>。默认容忍度卡在两者中间，所以 <code>--quantize</code> 不可能误开。</p>
+
+      <h3>概念 4 · 参考引导动作 = 残差学习</h3>
+      <p>jump / dance 的动作空间是录制轨迹上的<b>残差</b>：策略学的是"修正量"不是整条轨迹。跳跃离不了地，多半是参考轨迹没被跟踪，不是奖励错。混合频率包（jump 200Hz，其余 50Hz）在慢 host 上会放慢动作——动作时钟按控制步数走，没任何报错。</p>
+
+      <h3>对照 · 四种步态任务的实验设计</h3>
+      <p>flat / tripod / ripple / tetrapod 只差步态先验和速度上限，<b>别的什么都一样</b>（test_task_parity.py 保证任何其他差异直接测试失败）。这是干净的对照实验：训完四个就能横评"先验对收敛速度和上限的影响"。</p>
+
+      <div class="hint">我们所在位置（2026-10-31）：第 7 步全清。tripod 3000 iter 训完（mean reward 0.002→66，跟踪 0.33/0.32 m/s 达标），export 四道校验全绿，tripod_solo.app 打包（单模式 2.56MB），check-reference 双宿主实测 0/0。第 8/9 步（check_board 体检 + 真机三命令）等硬件。</div>
+
+      <div class="quiz">
+        <b>自测三题</b>
+        <ol>
+          <li>play 回放发现机器人"站在原地踏步"，最先查什么？（提示：gait clock 训练时怎么门控的）</li>
+          <li>为什么 actor 观测里有 base_lin_vel 时 export 会拒绝它？这体现了什么设计原则？</li>
+          <li>int8 量化误差 2.7e-1 为什么默认被挡在门外？什么场景才值得开？</li>
+        </ol>
+      </div>
+    </details>
+
+    <details>
+      <summary>实战课 L1：一个时钟的坑 + 三宿主对账实测（2026-10-31）</summary>
+      <div class="lesson-meta">P3-L1 · 约 15 分钟读完 · 全部数字来自实跑，非推演</div>
+
+      <h3>事故现场：键盘"假死"</h3>
+      <p>play --app 里按 WASD / 方向键，机器人纹丝不动。三步定位排除了表层原因：<code>MJRL_KEY_DEBUG=1</code> 证明 keycode（265/87…）确实到达进程；词汇表里 WASD 与方向键<b>同时绑着</b>（contract 层无问题）；headless 也慢（不是渲染的锅）。</p>
+
+      <h3>根因：宿主只有一个时钟</h3>
+      <p>按键满舵是斜坡：<code>full_after_s: 2.0</code>——按住 2 秒才到满舵。但这个"2 秒"走的是<b>仿真时钟</b>（app_play.py：每步 <code>now = tick × step_us</code>）。physics 默认 <code>--physics-hz 1000</code>（decimation 20），本机只跑 <b>0.02–0.13x 实时</b>：墙上按住 2 秒 = 仿真 0.1 秒 = 5% 舵 ≈ 0.03 m/s = 肉眼不动。上游自己知道：app_play.py docstring 写着 "needs a second clock in the crate's operator, and has none yet"。</p>
+      <p><b>修法</b>：<code>--physics-hz 200</code>（训练同款速率，decimation 4）+ <code>--backend native</code>，1.00x 实时，按 1–2 秒满舵正常走。键位契约一字未改。</p>
+
+      <h3>可迁移教训：先问"走哪个钟"</h3>
+      <p>仿真器里"时间"不止一种——物理步进时钟、宿主墙钟、策略控制时钟。任何以秒为单位的交互参数（斜坡、超时、去抖）出现"慢动作/没反应"，先查它走哪个钟、宿主实跑速率是多少。速率不匹配<b>不报错</b>，只慢。与 L0 概念 4 的混合频率包（jump 200Hz 在慢 host 上放慢动作）是同一个病。</p>
+
+      <h3>诊断工具链（下次直接抄）</h3>
+      <pre>MJRL_KEY_DEBUG=1          打印每个到达进程的 GLFW keycode + handler 数
+                          —— 区分"键没到"vs"到但映射错"
+headless 计时              关渲染还慢 = 不是渲染
+Windows 合成键             keybd_event 发方向键必须带 scancode 0x48
+                          + KEYEVENTF_EXTENDEDKEY(0x1)，否则 GLFW 收到假
+                          keycode 328 而非 265（VK_UP）</pre>
+
+      <h3>三宿主对账：2/3 实测全零</h3>
+      <p>check-reference 不是上板才能跑——本机能测两个宿主：</p>
+      <pre>mjlab pyd  24 frames / 18 inferences  observation worst 0.000e+00  target worst 0.000e+00
+web  wasm  24 frames / 18 inferences  observation 0  target 0  divergent []  modeMismatches []</pre>
+      <p>两个宿主逐帧一致，"同 f32 算术"从假设变成测量。剩 board 宿主要硬件。CLI 坑：<code>deploy.py --check-reference</code> 吃<b>目录</b>不吃 <code>.app</code>（zip 是给浏览器/机器人消费者的，本机工具读旁边的目录；传 zip 报 "has no bundle.json"）。</p>
+
+      <h3>wasm bench 配方（repo 不带页面，自搭）</h3>
+      <p>bundle 里 <code>runtime/web/controller.js</code> 导出 <code>WebFsm</code> 与 <code>default</code>（wasm 初始化）。最小验收页 20 行：</p>
+      <pre>import init, { WebFsm } from "./runtime/web/controller.js";
+await init({ module_or_path: await (await fetch(wasmUrl)).arrayBuffer() });
+const robot = {
+  joint_names: contract.wire_joint_order,
+  joint_pos_lo: wire.map(j =&gt; contract.joint_limits[j][0]),
+  joint_pos_hi: wire.map(j =&gt; contract.joint_limits[j][1]),
+  output_rate_hz: 50,
+  gait_period: 0.32,            // contract 的 gait_phase params 里有就用它的
+  gait_gate_threshold: 0.05,
+};
+const fsm = new WebFsm(tomlText,
+  JSON.stringify({ locomotion: contract }),   // {mode: 契约对象}
+  JSON.stringify(robot), nowUs);
+const report = JSON.parse(fsm.checkReference(referenceText));
+// 判定：observation ≤ 1e-6 &amp;&amp; target ≤ 1e-6 &amp;&amp; modeMismatches 空</pre>
+      <p>验证不一定要开浏览器：<code>python -m http.server</code> 起服务，Edge <code>--headless=new --dump-dom --virtual-time-budget=8000</code> 直接抓 DOM 里的判定结果。</p>
+
+      <div class="quiz">
+        <b>自测两题</b>
+        <ol>
+          <li>play --app 里按住方向键 3 秒机器人只挪一点，physics-hz 显示 200，还有什么可能是"走错钟"？（提示：50Hz 输出的 target 斜坡）</li>
+          <li>check-reference 报告里 observation 差 3e-7、modeMismatches 有一个。哪个先处理？为什么？</li>
+        </ol>
+      </div>
+    </details>
+
+    <details>
+      <summary>调研课 L2：可微世界模型——策略在"想象"里训练（2026-10-31）</summary>
+      <div class="lesson-meta">P3-L2 · 约 20 分钟读完 · 对照 vendor/supermimic_vibed（CoRL 2026 论文 SuperMimic 复现，纪要见 docs/repo_research/supermimic_vibed.md）</div>
+
+      <h3>先把名字澄清：mimic ≠ 示教模仿</h3>
+      <p>SuperMimic 的 "mimic" 是<b>跟踪动捕参考动作</b>（motion tracking RL）：G1 人形跟踪 40 段 LAFAN1 动捕片段。不是 ACT / GR00T 那类从遥操作示教学策略。两条路线都是机器人学习，但原理完全不同——ACT 学"人怎么做"，这里学"奖励说什么是好"。</p>
+
+      <h3>概念 1 · 为什么 PPO 慢：仿真是最贵的老师</h3>
+      <p>PPO 每一步梯度都要换来仿真步：环境交互 = GPU 物理推进 + 回报计算 + 网络前反向。物理占大头，所以"卡时"几乎全花在等仿真。论文的 PPO baseline 18 小时 × 8 卡还没到 0.82 回报。</p>
+
+      <h3>概念 2 · 可微世界模型：把"贵老师"变成"便宜课本"</h3>
+      <p>训一个神经网络 f_ω 学"状态 + 动作 → 下一状态"（这里是 MLP 2048×3 预测<b>状态增量</b>，另有解析的 reward / observation / termination 头）。之后策略优化不再问仿真，直接在这本书里"想象滚 32 步"，对累计回报做 <b>BPTT</b>——梯度穿过世界模型一直传回策略。仿真降级为只采数据填 replay buffer。结果 1.5 GPU·小时干完 PPO 18 卡时干不完的活，<b>约 10 倍省</b>。这是 Dreamer 系"想象训练"思想在人形全身控制上的落地。</p>
+
+      <h3>概念 3 · 世界模型学坏了怎么办（工程上的三道防线）</h3>
+      <p>想象训练的死穴是模型误差累积（滚 32 步越滚越离谱）。repo 的对策：<b>①误差地板</b>——归一化 loss 时每分量设最小 std（ERR_FLOOR），防小误差被放大成梯度噪声；<b>②短窗口拟合</b>——只拟 8 步自回归窗口，别让模型学会"长跑"；<b>③解析头</b>——reward / termination 不学、按公式算（论文 §3.2 允许），只有状态转移是学的，可错的地方就少。</p>
+
+      <h3>概念 4 · UTD 与 warmup：更新节奏的两个旋钮</h3>
+      <p><b>UTD</b>（update-to-data）= 每采一个仿真步做多少次梯度更新。PPO 大约 1:1；这里 UTD 0.4 听着更低，但一次更新是 4096 条 × 32 步想象轨迹 + 10 批世界模型拟合——梯度信息量完全不同量级。另有 500 迭代<b>纯世界模型 warmup</b>：课本还没编好别急着上课。</p>
+
+      <h3>概念 5 · return-based reset 课程：专挑不会的地方练</h3>
+      <p>每轮训练从 replay buffer 里挑"起点状态"重启环境：50% 均匀随机、40% 按 softmax(−25·G/Gmax) 偏向<b>回报低的片段</b>、10% 取 softmax 尾部更难的。等于自动课程学习：会的动作少练，摔倒的起身多练。这类"按失败率采样"的技巧在任何 RL 任务都能抄。</p>
+
+      <h3>迁移地图 · 什么时候想起这门课</h3>
+      <pre>SO-101 ACT（示教克隆）     用不上，别混线
+jumper 将来动作跟踪类任务   model-based BPTT 对 PPO 的 10 倍样本效率是方向标
+任何 RL 任务               误差地板 / 短窗口拟合 / 解析头 / 失败偏置采样 四招通用
+读训练代码                 repo 2300 行，train.py 352 行是主循环，可通读</pre>
+
+      <div class="quiz">
+        <b>自测三题</b>
+        <ol>
+          <li>世界模型把状态"越滚越偏"，repo 三道防线各挡哪种坏法？</li>
+          <li>为什么 reward 头用解析公式而不是学出来？这省掉了什么风险？</li>
+          <li>40% softmax(−25G/Gmax) 采样偏向低回报起点，这等价于什么经典 RL 技巧的思想？</li>
+        </ol>
+      </div>
+    </details>
+  </div>
+</div>
+
+<h2 id="p4">P4 · VLA 核心（5 周）</h2>
+<div class="phase" id="phase-p4">
+  <div class="panel">
+    <div class="phase-head"><h3>P4 VLA 核心</h3><span class="time">5 周</span><span class="tag cloud">云 GPU 窗口 2</span><span class="tag local">本地推理</span></div>
+    <div class="bar"><div class="bar-fill"></div></div><div class="bar-label"></div>
+    <ul class="tasks">
+      <li><input type="checkbox" data-id="p4-1"><span>VLM 基础：CLIP / BLIP / LLaVA、ViT、decoder-only LLM 结构</span></li>
+      <li><input type="checkbox" data-id="p4-2"><span>论文串烧 + 对比笔记：RT-1 → RT-2 → OpenVLA → π0/π0.5 → SmolVLA</span></li>
+      <li><input type="checkbox" data-id="p4-3"><span><b>SmolVLA 微调（核心弹药）</b>：自采 SO-101 数据 fine-tune（LeRobot 官方集成）<span class="tag cloud">云</span><br><span class="out">产出：真机 VLA 抓取 demo 视频</span></span></li>
+      <li><input type="checkbox" data-id="p4-4"><span>π0 推理：OpenPI 只跑 inference demo（训练要多卡 A100，不碰）</span></li>
+      <li><input type="checkbox" data-id="p4-5"><span>后训练（岗 1 原文）：SFT / LoRA / PEFT / RL 后训练论文 + LoRA 实操落 SmolVLA</span></li>
+      <li><input type="checkbox" data-id="p4-6"><span>前沿持续阅读（每周 2-3h）：世界模型 dreamzero / motus、视频生成预训练、Open X-Embodiment（岗 2 覆盖）</span></li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="p5">P5 · Sim2Real + 部署 + 训练工程（2 周）</h2>
+<div class="phase" id="phase-p5">
+  <div class="panel">
+    <div class="phase-head"><h3>P5 Sim2Real + 部署</h3><span class="time">2 周</span><span class="tag real">真机</span><span class="tag local">本地</span></div>
+    <div class="bar"><div class="bar-fill"></div></div><div class="bar-label"></div>
+    <ul class="tasks">
+      <li><input type="checkbox" data-id="p5-1"><span>域随机化清单落地（光照/纹理/物块）+ real2sim 简易场景重建（单物块级，不上 3DGS）</span></li>
+      <li><input type="checkbox" data-id="p5-2"><span>量化/蒸馏/端侧：ONNX 导出 + INT8（tflite 经验迁移），3050 推理 benchmark</span></li>
+      <li><input type="checkbox" data-id="p5-3"><span>分布式训练概念（岗 1 加分）：DDP 双进程实操 + FSDP / ZeRO 读文档</span></li>
+      <li><input type="checkbox" data-id="p5-4"><span>真机评测：策略跑真机 100 次抓取统计成功率 <span class="tag real">真机</span><br><span class="out">产出：评测脚本 + 成功率报告</span></span></li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="p6">P6 · 求职冲刺（2 周）</h2>
+<div class="phase" id="phase-p6">
+  <div class="panel">
+    <div class="phase-head"><h3>P6 求职冲刺</h3><span class="time">2 周</span></div>
+    <div class="bar"><div class="bar-fill"></div></div><div class="bar-label"></div>
+    <ul class="tasks">
+      <li><input type="checkbox" data-id="p6-1"><span>作品集：GitHub repo（sim2sim + LeRobot 数据集 + SmolVLA demo）+ README + 演示视频</span></li>
+      <li><input type="checkbox" data-id="p6-2"><span>简历逐条映射岗 1 关键词：VLA / 真机数据闭环 / 后训练 / Sim2Real / 标定</span></li>
+      <li><input type="checkbox" data-id="p6-3"><span>自我介绍两版话术 + 面试题库（运动学、BC vs RL、VLA 架构）</span></li>
+      <li><input type="checkbox" data-id="p6-4"><span>开源 PR：LeRobot 或 OpenPI 的 good-first-issue（岗 1 加分直接命中）</span></li>
+      <li><input type="checkbox" data-id="p6-5"><span>岗 2 专属：dreamzero / motus 复现计划 1 页纸</span></li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="papers">论文清单（按读序）</h2>
+<div class="panel">
+  <ul class="tasks">
+    <li><input type="checkbox" data-id="pa-1"><span>ACT — Learning Fine-Grained Bimanual Manipulation with Low-Cost Hardware</span></li>
+    <li><input type="checkbox" data-id="pa-2"><span>Diffusion Policy — Visuomotor Policy Learning via Action Diffusion</span></li>
+    <li><input type="checkbox" data-id="pa-3"><span>ALOHA — Learning Bimanual Mobile Manipulation</span></li>
+    <li><input type="checkbox" data-id="pa-4"><span>RT-1 / RT-2 — Robotics Transformer 系列</span></li>
+    <li><input type="checkbox" data-id="pa-5"><span>OpenVLA — Open-Source Vision-Language-Action Model</span></li>
+    <li><input type="checkbox" data-id="pa-6"><span>π0 / π0.5 — Physical Intelligence flow-matching VLA</span></li>
+    <li><input type="checkbox" data-id="pa-7"><span>SmolVLA — LeRobot 小参数 VLA</span></li>
+    <li><input type="checkbox" data-id="pa-8"><span>DreamZero / Motus — 世界模型路线（岗 2）</span></li>
+    <li><input type="checkbox" data-id="pa-9"><span>Spinning Up（PPO/SAC 章节）</span></li>
+  </ul>
+</div>
+
+<h2 id="cover">岗位覆盖自查</h2>
+<div class="panel">
+  <table>
+    <tr><th>要求条目</th><th>落点</th></tr>
+    <tr><td>VLA 端到端研发（π0/SmolVLA/ACT）</td><td>P4 全部</td></tr>
+    <tr><td>真机数据采集与训练闭环</td><td>P2-2 / P2-5</td></tr>
+    <tr><td>后训练 SFT/RL/LoRA</td><td>P4-5</td></tr>
+    <tr><td>Sim2Real + real2sim</td><td>P3-4 / P5-1</td></tr>
+    <tr><td>ROS、运动学、手眼/内外参标定</td><td>P1 全部</td></tr>
+    <tr><td>分布式训练、量化蒸馏端侧</td><td>P5-2 / P5-3</td></tr>
+    <tr><td>开源贡献（LeRobot/OpenPI）</td><td>P6-4</td></tr>
+    <tr><td>世界模型、视频生成、OXE</td><td>P4-6</td></tr>
+    <tr><td>真机/比赛经验（岗 2）</td><td>全程真机实操</td></tr>
+    <tr><td>LLM 编程工具（岗 2）</td><td>全程使用</td></tr>
+  </table>
+  <div class="hint warn"><b>诚实短板：</b>无顶会论文——用复现 + 开源 PR + demo 视频补。C++ 不做（Python 满足"至少一种"）。</div>
+</div>
+
+<footer>
+  VLA 学习舱 · 更新日志：2026-10-28 初版（路线 + P0 第一课）。进度勾选保存在浏览器 localStorage。<br>
+  配套文档：<code>docs/learning-roadmap-vla.md</code> · 真机到货后 P1/P2 硬件项插队执行。
+</footer>
+
+</main>
+
+<script>
+const KEY = "vla-study-progress";
+let progress = {};
+try { progress = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { progress = {}; }
+
+function save() { localStorage.setItem(KEY, JSON.stringify(progress)); }
+
+function updateBars() {
+  document.querySelectorAll(".phase").forEach(ph => {
+    const cbs = ph.querySelectorAll('input[type=checkbox]');
+    const done = Array.from(cbs).filter(c => c.checked).length;
+    const fill = ph.querySelector(".bar-fill");
+    const label = ph.querySelector(".bar-label");
+    const pct = cbs.length ? Math.round(done / cbs.length * 100) : 0;
+    if (fill) fill.style.width = pct + "%";
+    if (label) label.textContent = "进度 " + done + " / " + cbs.length + "（" + pct + "%）";
+  });
+}
+
+document.querySelectorAll('input[type=checkbox]').forEach(cb => {
+  const id = cb.dataset.id;
+  if (progress[id]) cb.checked = true;
+  cb.addEventListener("change", () => {
+    progress[id] = cb.checked;
+    save();
+    updateBars();
+  });
+});
+updateBars();
+</script>
+
+</body>
+</html>

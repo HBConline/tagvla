@@ -1,0 +1,17 @@
+# SmolVLA smoke: 20 steps, batch 2, 4G GPU check
+policy:
+  path: D:/sim2sim-soarm101/checkpoints/smolvla_base
+  push_to_hub: false
+dataset:
+  repo_id: local/so101_pick_20261105_163600
+  root: D:/sim2sim-soarm101/data/so101_pick_20261105_163600
+rename_map:
+  observation.images.top: observation.images.camera1
+  observation.images.wrist: observation.images.camera2
+batch_size: 2
+steps: 20
+log_freq: 5
+save_freq: 0
+env_eval_freq: 0
+num_workers: 2
+output_dir: D:/sim2sim-soarm101/outputs/train/smolvla_smoke

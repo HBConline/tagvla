@@ -1,0 +1,32 @@
+{
+  "1": {
+    "joint": 0,
+    "sign": 1,
+    "offset": 2141
+  },
+  "2": {
+    "joint": 1,
+    "sign": 1,
+    "offset": 1780
+  },
+  "3": {
+    "joint": 2,
+    "sign": 1,
+    "offset": 1943
+  },
+  "4": {
+    "joint": 3,
+    "sign": 1,
+    "offset": 2044
+  },
+  "5": {
+    "joint": 4,
+    "sign": -1,
+    "offset": 2014
+  },
+  "6": {
+    "joint": 5,
+    "sign": 1,
+    "offset": 2048
+  }
+}

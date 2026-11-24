@@ -1,0 +1,13 @@
+.venv/
+data/
+checkpoints/
+outputs/
+vendor/
+ros2/
+__pycache__/
+*.pyc
+MUJOCO_LOG.TXT
+*.log
+scene_check*.png
+shot_*.png
+.superpowers/

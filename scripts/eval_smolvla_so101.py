@@ -106,18 +106,30 @@ def load_policy(ckpt_dir: str, device: str, n_action: int | None = None):
     return policy, pre, post
 
 
-def build_batch(top_u8, wrist_u8, state_rad, task, device):
+def build_batch(top_u8, wrist_u8, state_rad, task, device, pose=None):
+    """Assemble one policy batch; optional pose = [x, y, z, visible] (4,).
+
+    pose=None (baseline) omits the key entirely — SmolVLA's prepare_pose
+    treats an undeclared/absent key as no-pose. A pose run passes the
+    detector's 4-vector every step, including visible=0 zeros (the model's
+    no-detection convention, same as training-time drops).
+    """
     def img(arr):
         t = torch.from_numpy(np.ascontiguousarray(arr)).permute(2, 0, 1).float() / 255.0
         return t.unsqueeze(0).to(device)
 
-    return {
+    batch = {
         "observation.images.camera1": img(top_u8),
         "observation.images.camera2": img(wrist_u8),
         "observation.state": torch.as_tensor(state_rad, dtype=torch.float32)
         .unsqueeze(0).to(device),
         "task": task,
     }
+    if pose is not None:
+        batch["observation.pose"] = torch.as_tensor(
+            np.asarray(pose, dtype=np.float32)
+        ).unsqueeze(0).to(device)
+    return batch
 
 
 def predict(policy, pre, post, batch):

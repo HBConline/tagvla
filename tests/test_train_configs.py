@@ -99,6 +99,23 @@ def test_pose_yaml_keeps_base_features():
     assert "observation.pose" in pose_cfg.input_features
 
 
+def test_resolved_configs_load_vlm_weights():
+    """Both runs must init from the pretrained VLM, not a scratch expert.
+
+    `load_vlm_weights` is not declared in either yaml; it comes from
+    `checkpoints/smolvla_base/config.json` (`load_vlm_weights: true`) via the
+    policy-path resolution. If a future base config dropped or flipped the
+    field, both Step-5 runs would silently train from a non-VLM init — pin it
+    on the resolved configs the training loop actually uses.
+    """
+    for yaml_path in (BASELINE_YAML, POSE_YAML):
+        cfg = resolve_policy_config(yaml_path)
+        assert cfg.load_vlm_weights is True, (
+            f"{yaml_path.name}: load_vlm_weights={cfg.load_vlm_weights!r} "
+            "(expected True from checkpoints/smolvla_base/config.json)"
+        )
+
+
 def test_lerobot_train_wires_pose_augmentation():
     """The site-packages lerobot_train patch must gate the augmentation on the
     declared pose feature (its .venv location means a venv recreation silently

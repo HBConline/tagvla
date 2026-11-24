@@ -100,10 +100,10 @@
             mass="0" contype="0" conaffinity="0"/>
     </body>
     <!-- corner AprilTag planes, visual only, above the floor to avoid z-fighting -->
-    <geom name="corner0" type="plane" pos="-0.25 -0.25 0.001" size="0.07 0.07 0.01" material="corner0" contype="0" conaffinity="0"/>
-    <geom name="corner1" type="plane" pos="0.25 -0.25 0.001" size="0.07 0.07 0.01" material="corner1" contype="0" conaffinity="0"/>
-    <geom name="corner2" type="plane" pos="0.25 0.25 0.001" size="0.07 0.07 0.01" material="corner2" contype="0" conaffinity="0"/>
-    <geom name="corner3" type="plane" pos="-0.25 0.25 0.001" size="0.07 0.07 0.01" material="corner3" contype="0" conaffinity="0"/>
+    <geom name="corner0" type="plane" pos="-0.25 -0.25 0.001" size="0.03 0.03 0.01" material="corner0" contype="0" conaffinity="0"/>
+    <geom name="corner1" type="plane" pos="0.25 -0.25 0.001" size="0.03 0.03 0.01" material="corner1" contype="0" conaffinity="0"/>
+    <geom name="corner2" type="plane" pos="0.25 0.25 0.001" size="0.03 0.03 0.01" material="corner2" contype="0" conaffinity="0"/>
+    <geom name="corner3" type="plane" pos="-0.25 0.25 0.001" size="0.03 0.03 0.01" material="corner3" contype="0" conaffinity="0"/>
     <camera name="overhead_cam" pos="0 0 0.45" quat="1 0 0 0" fovy="70"/>
     <!-- world axes at desk corner, clear of the base (visual only) -->
     <geom name="axis_x" type="box" pos="-0.12 -0.18 0.002" size="0.06 0.003 0.003"

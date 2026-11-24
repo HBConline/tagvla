@@ -63,7 +63,24 @@ def test_camera_and_corners():
         if name and name.startswith("corner"):
             x, y = m.geom_pos[i][0], m.geom_pos[i][1]
             xys.add((round(float(x), 3), round(float(y), 3)))
+            # plane size[0:1] are half-extents: 0.03 -> full side 0.06 m (spec §4.6)
+            assert np.allclose(m.geom_size[i][:2], 0.03, atol=1e-9), m.geom_size[i]
     assert xys == {(0.25, 0.25), (0.25, -0.25), (-0.25, 0.25), (-0.25, -0.25)}
+
+
+def test_corner_tag_side():
+    # spec §4.6: corner tag full side is 0.06 m
+    m = _model()
+    sides = []
+    for i in range(m.ngeom):
+        mat_id = m.geom_matid[i]
+        if mat_id < 0:
+            continue
+        name = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_MATERIAL, mat_id)
+        if name and name.startswith("corner"):
+            sides.append(2.0 * float(m.geom_size[i][0]))
+    assert len(sides) == 4
+    assert np.allclose(sides, 0.06, atol=1e-9), sides
 
 
 def test_faces_npz():

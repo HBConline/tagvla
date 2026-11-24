@@ -62,7 +62,7 @@ _WORLD_XML = f"""    <!-- tagged dodecahedron: contype 1 / conaffinity 5 pairs w
 for _i, (_x, _y) in enumerate(CORNER_POS):
     _WORLD_XML += (
         f'    <geom name="corner{_i}" type="plane" pos="{_x} {_y} 0.001" '
-        f'size="0.07 0.07 0.01" material="corner{_i}" contype="0" conaffinity="0"/>\n'
+        f'size="0.03 0.03 0.01" material="corner{_i}" contype="0" conaffinity="0"/>\n'
     )
 
 

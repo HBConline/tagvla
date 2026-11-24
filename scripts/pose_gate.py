@@ -8,9 +8,12 @@ render_side → pose_from_rgb, and writes outputs/pose_gate.json:
 
 pass = p95_mm <= 25.0 and hit_rate >= 0.90 and n >= 100.
 
-The arm is panned clear of the workspace (shoulder_pan = +π/2) so the gate
-measures detection accuracy, not home-pose occlusion. Thresholds are fixed by
-spec §4.5a — do not loosen them; fix the scene (camera / tag size) instead.
+Gate runs with the arm parked outside the overhead camera FOV (clear line of
+sight); this measures tag geometric detectability per spec §4.5a (ruling
+2026-11-24). Operational arm occlusion during grasp is measured separately as
+eval hit-rate (spec §4.5). The park pose is ``ARM_PAN`` (shoulder_pan = +π/2).
+Thresholds are fixed by spec §4.5a — do not loosen them; fix the scene
+(camera / tag size) instead.
 """
 from __future__ import annotations
 
@@ -35,7 +38,9 @@ OUT_JSON = ROOT / "outputs" / "pose_gate.json"
 SIDE_W, SIDE_H = 1600, 1200
 # desk home of the dodeca in dodeca_scene.xml; ±5 cm box (spec §4.5)
 CENTER_XY = (0.18, 0.06)
-ARM_PAN = math.pi / 2  # swing arm out of the overhead line of sight
+# park pose: arm outside overhead_cam FOV (clear line of sight) — gate measures
+# tag geometric detectability, not grasp-time occlusion (spec §4.5a ruling)
+ARM_PAN = math.pi / 2
 
 P95_MAX_MM = 25.0
 HIT_MIN = 0.90

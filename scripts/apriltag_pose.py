@@ -244,7 +244,7 @@ def estimate_body_pos(
         ests.append(tag_w - R_body @ c_b)
     if not ests:
         return None
-    # vision_live uses mean; grazing-angle side tags occasionally yield gross
-    # PnP outliers (hundreds of mm) despite margin≥8 — median keeps the same
-    # detection/PnP pipeline while remaining robust (gate §4.5a).
+    # median over per-face estimates (spec §4.5a ruling 2026-11-24):
+    # grazing-angle PnP outliers inflate mean P95 to ~145 mm; median is the
+    # robust estimator. Gate thresholds (P95≤25 mm) remain the hard constraint.
     return np.median(np.stack(ests, axis=0), axis=0)

@@ -46,7 +46,6 @@ from collect_dodeca_demos import _Sim, _sample_desktop, TASK  # noqa: E402
 from eval_smolvla_so101 import (  # noqa: E402
     CAM_H,
     CAM_W,
-    CKPT,
     EVAL_HZ,
     MAX_STEP_TICKS,
     build_batch,
@@ -92,6 +91,55 @@ def check_gate(gate_path: Path = GATE_JSON) -> dict | None:
         )
         return None
     return data
+
+
+def check_ckpt_pose_compat(ckpt_path, want_pose: bool) -> None:
+    """Refuse a mode/checkpoint mis-pairing before anything is evaluated.
+
+    final-review Important 1 (2026-11-24): `--pose` with a baseline
+    checkpoint silently drops the pose feed, `--no-pose` with a pose
+    checkpoint feeds zeros — both would still write a plausible-looking
+    results.json. Success (None) means the checkpoint's config.json
+    `input_features` agrees with `want_pose`; any mismatch (or a missing/
+    unreadable config) raises SystemExit(2) with a clear error.
+    """
+    ckpt = Path(ckpt_path)
+    cfg_path = None
+    for cand in (ckpt / "config.json", ckpt / "pretrained_model" / "config.json"):
+        if cand.is_file():
+            cfg_path = cand
+            break
+    if cfg_path is None:
+        print(
+            f"ERROR: no config.json found at {ckpt}/config.json or "
+            f"{ckpt}/pretrained_model/config.json — cannot verify "
+            "pose/baseline compatibility",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
+    try:
+        cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"ERROR: {cfg_path} unreadable: {exc}", file=sys.stderr)
+        raise SystemExit(2) from exc
+    feats = cfg.get("input_features") or {}
+    if isinstance(feats, str):  # some configs store it JSON-encoded
+        feats = json.loads(feats)
+    has_pose = "observation.pose" in feats
+    if has_pose != bool(want_pose):
+        flag = "--pose" if want_pose else "--no-pose"
+        declares = (
+            "a pose checkpoint (observation.pose in input_features)"
+            if has_pose
+            else "a baseline checkpoint (no observation.pose in input_features)"
+        )
+        print(
+            f"ERROR: {flag} given but {cfg_path} declares {declares} — "
+            "mode/checkpoint mis-pairing; refusing to run and write "
+            "mislabeled results",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
 
 
 class PolicyRunner:
@@ -214,7 +262,9 @@ def _trial_record(seed: int, st: dict, errors: list, use_pose: bool) -> dict:
         "success": bool(st["success"]),
         "stage": stage,
         "pose_hit": bool(st["hits"] > 0) if use_pose else None,
-        "pose_err_mm": float(np.mean(errors)) if errors else None,
+        # per-trial MEAN (spec's headline pose error is the pooled P50/P95
+        # in _summarize — final-review Minor: don't call the mean "the" error)
+        "pose_err_mean_mm": float(np.mean(errors)) if errors else None,
         "pose_hits": int(st["hits"]),
         "pose_steps": int(st["steps"]) if use_pose else 0,
         "steps": int(st["steps"]),
@@ -308,8 +358,13 @@ def _write_results(out_dir: Path, payload: dict, summary: dict,
 
 def _run_trials(sim, renderer, runner, *, mode: str, use_pose: bool,
                 trials: int, seed_base: int, max_steps: int, task: str,
-                device: str) -> tuple[list, list, int, int]:
-    """Run the trial loop; returns (results, errors, hits, pose_steps)."""
+                device: str, flush=None) -> tuple[list, list, int, int]:
+    """Run the trial loop; returns (results, errors, hits, pose_steps).
+
+    `flush(results, errors, hits, pose_steps)` (if given) is called after
+    EVERY trial so a mid-run crash keeps completed work on disk
+    (final-review Minor: results were only written after all trials).
+    """
     results: list[dict] = []
     all_errors: list[float] = []
     hits_total = pose_steps_total = 0
@@ -324,6 +379,8 @@ def _run_trials(sim, renderer, runner, *, mode: str, use_pose: bool,
         all_errors.extend(errs)
         hits_total += rec["pose_hits"]
         pose_steps_total += rec["pose_steps"]
+        if flush is not None:
+            flush(results, all_errors, hits_total, pose_steps_total)
         print(
             f"[{mode}] trial {i + 1}/{trials}: success={rec['success']} "
             f"stage={rec['stage']} pose_hit={rec['pose_hit']} "
@@ -337,38 +394,48 @@ def run_eval(runner, *, use_pose: bool, trials: int, out_dir,
              max_steps: int = 400, seed_base: int = 0, task: str = TASK,
              device: str = "cpu", gate: dict | None = None,
              ckpt_label: str | None = None) -> dict:
-    """Run `trials` paired-seed rollouts; write out_dir/results.json."""
+    """Run `trials` paired-seed rollouts; write out_dir/results.json.
+
+    results.json is re-written after EVERY trial (crash loses at most the
+    trial in flight), plus once more at the end.
+    """
     out_dir = Path(out_dir)
     mode = "pose" if use_pose else "baseline"
     sim, renderer = _make_sim_renderer()
     t0 = time.time()
+
+    def _flush(results, all_errors, hits_total, pose_steps_total) -> dict:
+        summary = _summarize(
+            results, all_errors, hits_total, pose_steps_total,
+            time.time() - t0,
+        )
+        payload = {
+            "mode": mode,
+            "ckpt": ckpt_label,
+            "task": task,
+            "trials": len(results),  # honest on mid-run flush (== trials at end)
+            "max_steps": max_steps,
+            "seed_base": seed_base,
+            "device": device,
+            "detection": use_pose,
+            "gate": gate,
+            "trial_results": results,
+            "summary": summary,
+        }
+        _write_results(out_dir, payload, summary, mode)
+        return payload
+
     try:
         results, all_errors, hits_total, pose_steps_total = _run_trials(
             sim, renderer, runner, mode=mode, use_pose=use_pose,
             trials=trials, seed_base=seed_base, max_steps=max_steps,
-            task=task, device=device,
+            task=task, device=device, flush=_flush,
         )
     finally:
         renderer.close()
 
-    summary = _summarize(
-        results, all_errors, hits_total, pose_steps_total, time.time() - t0
-    )
-    payload = {
-        "mode": mode,
-        "ckpt": ckpt_label,
-        "task": task,
-        "trials": trials,
-        "max_steps": max_steps,
-        "seed_base": seed_base,
-        "device": device,
-        "detection": use_pose,
-        "gate": gate,
-        "trial_results": results,
-        "summary": summary,
-    }
-    _write_results(out_dir, payload, summary, mode)
-    return payload
+    # final write (authoritative end-of-run record)
+    return _flush(results, all_errors, hits_total, pose_steps_total)
 
 
 def _parse_args(argv: list[str] | None) -> argparse.Namespace:
@@ -376,7 +443,13 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         description="Closed-loop dodeca eval (baseline vs pose)"
     )
     ap.add_argument("--trials", type=int, default=50)
-    ap.add_argument("--ckpt", default=CKPT)
+    # final-review Minor: no default — CKPT is eval_smolvla_so101's experiment,
+    # a different experiment's model; wrong-dir default silently mislabels runs
+    ap.add_argument(
+        "--ckpt", required=True,
+        help="policy checkpoint dir: either the dir containing config.json, "
+             "or its parent of a pretrained_model/ subdir",
+    )
     grp = ap.add_mutually_exclusive_group()
     grp.add_argument(
         "--pose", dest="pose", action="store_true",
@@ -411,6 +484,11 @@ def main(argv: list[str] | None = None) -> int:
         f"gate OK: p95={gate['p95_mm']:.2f} mm "
         f"hit={gate['hit_rate']:.2f} n={gate['n']}"
     )
+
+    # final-review Important 1 (2026-11-24): --pose/--no-pose must match the
+    # checkpoint's declared input_features, else results.json misstates what
+    # was evaluated. Exits 2 on mismatch (helper raises SystemExit).
+    check_ckpt_pose_compat(args.ckpt, args.pose)
 
     mode = "pose" if args.pose else "baseline"
     print(f"loading SmolVLA from {args.ckpt} on {args.device}")

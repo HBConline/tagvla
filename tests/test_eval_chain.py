@@ -7,7 +7,7 @@ Three tests per brief:
                                       (spec 反目标3 + Review Focus 3)
   2. test_single_step_chain_stub   — zero-action stub policy, 1 trial ->
                                       results.json with success/pose_hit/
-                                      pose_err_mm; pose comes from the
+                                      pose_err_mean_mm; pose comes from the
                                       1600x1200 side render, never the
                                       640x480 policy frames (Review Focus 5)
   3. test_forced_drop_visible_zero — pose_from_rgb forced to visible=0 ->
@@ -122,8 +122,8 @@ def _assert_results_schema(out_dir, payload):
     trial = results["trial_results"][0]
     assert isinstance(trial["success"], bool)
     assert isinstance(trial["pose_hit"], bool)
-    assert trial["pose_err_mm"] is None or isinstance(
-        trial["pose_err_mm"], (float, int)
+    assert trial["pose_err_mean_mm"] is None or isinstance(
+        trial["pose_err_mean_mm"], (float, int)
     )
     assert payload["summary"]["trials"] == 1
 
@@ -218,5 +218,52 @@ def test_forced_drop_visible_zero(monkeypatch, tmp_path):
     results = json.loads((out_dir / "results.json").read_text(encoding="utf-8"))
     trial = results["trial_results"][0]
     assert trial["pose_hit"] is False, "zero-visibility must record pose_hit=false"
-    assert trial["pose_err_mm"] is None, "no hits -> no pose error"
+    assert trial["pose_err_mean_mm"] is None, "no hits -> no pose error"
     assert isinstance(trial["success"], bool)
+
+
+def test_ckpt_pose_compat_guard(tmp_path):
+    """final-review Important 1: mode/ckpt mis-pairing exits non-zero.
+
+    check_ckpt_pose_compat must reject --pose against a baseline config and
+    --no-pose against a pose config (both direct config.json and the
+    pretrained_model/ layout, incl. JSON-string input_features), pass the
+    matching pairs, and exit non-zero when no config.json can be found.
+    """
+    mod = _load_module()
+
+    base = tmp_path / "baseline"
+    base.mkdir()
+    (base / "config.json").write_text(
+        json.dumps({"input_features": ["observation.state",
+                                       "observation.images.camera1"]}),
+        encoding="utf-8",
+    )
+
+    pose = tmp_path / "pose"          # pretrained_model/ layout
+    (pose / "pretrained_model").mkdir(parents=True)
+    (pose / "pretrained_model" / "config.json").write_text(
+        json.dumps({
+            "input_features": '["observation.state", "observation.pose"]'
+        }),
+        encoding="utf-8",
+    )
+
+    missing = tmp_path / "no_config_here"
+
+    # matching pairs pass (return None)
+    assert mod.check_ckpt_pose_compat(base, want_pose=False) is None
+    assert mod.check_ckpt_pose_compat(pose, want_pose=True) is None
+
+    # mismatches exit non-zero
+    with pytest.raises(SystemExit) as exc:
+        mod.check_ckpt_pose_compat(base, want_pose=True)
+    assert exc.value.code != 0
+    with pytest.raises(SystemExit) as exc:
+        mod.check_ckpt_pose_compat(pose, want_pose=False)
+    assert exc.value.code != 0
+
+    # no config.json anywhere -> non-zero
+    with pytest.raises(SystemExit) as exc:
+        mod.check_ckpt_pose_compat(missing, want_pose=False)
+    assert exc.value.code != 0

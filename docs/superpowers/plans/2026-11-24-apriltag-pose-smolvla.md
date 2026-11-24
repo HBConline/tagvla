@@ -82,7 +82,7 @@
   - `test_render_shape_and_K`: `render_side` 输出 `(1200,1600,3)`；`camera_K` 的 `fx ==0.5*1200/tan(fovy/2)`（fovy 读自 model）
   - `test_missing_tag_visible_zero`: 场景移走 dodeca → 返回 `visible==0`
 - [ ] **Step 2: 跑测确认失败** → FAIL（模块不存在）
-- [ ] **Step 3: 实现 `scripts/apriltag_pose.py`**：`detect_faces`/`solve_tag_pose`/`estimate` 逻辑**内联拷贝**自 `D:\dodeca-apriltag\mujoco_scene\vision_live.py`（含多阈值+OTSU+四向翻转），PnP 用黑框边长 `0.8 × TAG_S_M`，其中模块常量 `TAG_S_M = 39.4 * 0.00055`（与 spec §4.6 同源，写死在 `apriltag_pose.py` 顶部）；四元数不输出
+- [ ] **Step 3: 实现 `scripts/apriltag_pose.py`**：`detect_faces`/`solve_tag_pose`/`estimate` 逻辑**内联拷贝**自 `D:\dodeca-apriltag\mujoco_scene\vision_live.py`（含多阈值+OTSU+四向翻转）；**聚合用 median 替代 mean**（spec §4.5a 裁决：grazing-angle 离群点抗性）；**门限条件=机械臂停在 overhead FOV 外**（spec §4.5a 裁决），PnP 用黑框边长 `0.8 × TAG_S_M`，其中模块常量 `TAG_S_M = 39.4 * 0.00055`（与 spec §4.6 同源，写死在 `apriltag_pose.py` 顶部）；四元数不输出
 - [ ] **Step 4: 跑测通过** → PASS
 - [ ] **Step 5: 写失败测试** `tests/test_pose_gate.py::test_gate_100_frames`：随机采样100 个桌面位姿（±5 cm、yaw 随机），逐帧检测，断言 `P95≤25 && hit≥0.90`（测试体即门）
 - [ ] **Step 6: 跑测** → 若 FAIL：按 spec §4.5a 修场景（相机/Tag 尺寸）后重跑，**禁止改门限**；PASS 后运行 `scripts/pose_gate.py` 落 `outputs/pose_gate.json`

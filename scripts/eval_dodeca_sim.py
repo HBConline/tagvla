@@ -448,7 +448,7 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     ap.add_argument(
         "--ckpt", required=True,
         help="policy checkpoint dir: either the dir containing config.json, "
-             "or its parent of a pretrained_model/ subdir",
+             "or the parent dir of a pretrained_model/ subdir",
     )
     grp = ap.add_mutually_exclusive_group()
     grp.add_argument(

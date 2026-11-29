@@ -6,7 +6,7 @@ with the Task-4 `_Sim` placement/attach machinery for honest grasp gating.
 
 Per policy step (25 Hz):
   policy frames  overhead+wrist RGB 640x480  -> build_batch (both modes)
-  side path      render_side 1600x1200 -> pose_from_rgb -> [x,y,z,visible]
+  side path      render_side 1600x1200 -> tag_pose_from_rgb(id) -> 8D tag pose
                  pose run: batch["observation.pose"] = 4-vector (visible=0
                  zeros on a drop — the model's no-detection convention)
                  baseline: key omitted entirely, detector not run
@@ -14,7 +14,7 @@ Per policy step (25 Hz):
 
 Success (spec §4.5⚙): grasped (honest in_gripper gate -> kinematic attach,
 the repo's every-embodied convention — physics-grasp is stage-2 in
-dodeca_scene.xml) -> lifted >= 5 cm above rest z -> held 2 s (50 policy
+dodeca_scene.xml) -> resting inside the drop box -> held 2 s (50 policy
 steps at EVAL_HZ). Initial pose: xy ±5 cm around home, yaw random, paired
 seeds across modes (seed = seed_base + trial).
 
@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 import time
 from pathlib import Path
@@ -41,8 +42,11 @@ import torch
 # allow `import apriltag_pose` / `collect_dodeca_demos` whether run as script
 # or loaded from tests (same pattern as pose_gate.py)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from apriltag_pose import TAG_S_M, camera_K, pose_from_rgb, render_side  # noqa: E402
-from collect_dodeca_demos import _Sim, _sample_desktop, TASK  # noqa: E402
+from apriltag_pose import camera_K, render_side, tag_pose_from_rgb  # noqa: E402
+from collect_dodeca_demos import (  # noqa: E402
+    BOX_HALF_RANGE, COLOR_NAMES, CYL_H_RANGE, CYL_R_RANGE, POOL,
+    POOL_TAG_IDS, TASK, _Sim, _in_box, _sample_box, _sample_desktop, make_task,
+)
 from eval_smolvla_so101 import (  # noqa: E402
     CAM_H,
     CAM_W,
@@ -61,13 +65,18 @@ FACES = ROOT / "assets" / "so101_mesh" / "dodeca_scene_faces.npz"
 OUT_ROOT = ROOT / "outputs" / "eval_dodeca"
 
 SIDE_W, SIDE_H = 1600, 1200          # side-path detection render (§4.5a)
-LIFT_M = 0.05                         # success: >= 5 cm above rest z (§4.5⚙)
-HOLD_S = 2.0                          # ... held for 2 s
+HOLD_S = 2.0                          # success: resting INSIDE the box for 2 s
 HOLD_STEPS = max(1, int(round(HOLD_S * EVAL_HZ)))  # 50 policy steps @25 Hz
-SERVO_SUBSTEPS = 2                    # 50 Hz servo ticks per 25 Hz policy step
+SERVO_SUBSTEPS = 1                    # 50 Hz servo tick per 50 Hz policy step
 GRIP_ATTACH_MAX = 0.8                 # rad: jaws mostly closed before attach
+GRIP_RELEASE_MIN = 1.0                # rad: jaws opened past this = release
+                                       # (collect detaches on the first open
+                                       # tick; eval must too — otherwise the
+                                       # weld drags the object back out on
+                                       # retreat and the in-box hold can
+                                       # never accumulate HOLD_STEPS)
 APPROACH_M = 0.10                     # segment metric: TCP within 10 cm of obj
-STAGES = ("start", "approach", "grasp", "lift")
+STAGES = ("start", "approach", "grasp", "lift", "place")
 
 
 def check_gate(gate_path: Path = GATE_JSON) -> dict | None:
@@ -164,12 +173,15 @@ def _render_policy(renderer, data) -> tuple[np.ndarray, np.ndarray]:
 
 
 def _detect_side(sim) -> np.ndarray:
-    """Side-path detection: 1600x1200 overhead render -> [x,y,z,visible]."""
-    rgb = render_side(
-        sim.model, sim.data, "overhead_cam", width=SIDE_W, height=SIDE_H
-    )
-    K = camera_K(sim.model, "overhead_cam", SIDE_W, SIDE_H)
-    return pose_from_rgb(rgb, K, FACES, TAG_S_M)
+    """Side-path detection for the ACTIVE pool object's top tag (8D)."""
+    m, d = sim.model, sim.data
+    if m.vis.global_.offwidth < SIDE_W:
+        m.vis.global_.offwidth = SIDE_W
+        m.vis.global_.offheight = SIDE_H
+    rgb = render_side(m, d, "overhead_cam", width=SIDE_W, height=SIDE_H)
+    K = camera_K(m, "overhead_cam", SIDE_W, SIDE_H)
+    tag_id = POOL_TAG_IDS[sim.active]
+    return tag_pose_from_rgb(rgb, K, tag_id)
 
 
 def _detect_step(sim, use_pose: bool) -> tuple[np.ndarray | None, float | None]:
@@ -177,9 +189,9 @@ def _detect_step(sim, use_pose: bool) -> tuple[np.ndarray | None, float | None]:
     if not use_pose:
         return None, None
     pose_vec = _detect_side(sim)
-    if pose_vec[3] != 1.0:
+    if pose_vec[7] != 1.0:
         return pose_vec, None
-    gt = sim.data.xpos[sim.body]
+    gt = sim.data.geom_xpos[sim.tag_geom]
     return pose_vec, float(np.linalg.norm(pose_vec[:3] - gt) * 1000.0)
 
 
@@ -198,27 +210,36 @@ def _servo_substep(sim, goal: np.ndarray, target: np.ndarray,
 
 
 def _maybe_attach(sim) -> None:
-    """Honest grasp gate (Task 4): closed jaws + object at TCP -> attach."""
+    """Honest grasp/release gate (Task 4): mirror collect's weld lifecycle.
+
+    attach: closed jaws + object at TCP.  detach: jaws opened past
+    GRIP_RELEASE_MIN (collect releases on the FIRST open tick — same
+    semantics here, or the weld follows the retreating arm out of the box).
+    """
     grip_q = float(sim.data.qpos[sim.qadr[5]])
-    if not sim.attached and grip_q < GRIP_ATTACH_MAX and sim.in_gripper():
+    if sim.attached:
+        if grip_q > GRIP_RELEASE_MIN:
+            sim.detach()
+        return
+    if grip_q < GRIP_ATTACH_MAX and sim.in_gripper():
         sim.attach()
 
 
-def _hold_step(sim, rest_z: float, st: dict) -> bool:
-    """Track lift; True when >=5 cm held for HOLD_STEPS consecutive steps."""
-    obj_z = float(sim.data.xpos[sim.body][2])
-    if obj_z < rest_z + LIFT_M:
+def _hold_step(sim, st: dict) -> bool:
+    """Track in-box rest; True when inside the drop box for HOLD_STEPS."""
+    obj = sim.data.xpos[sim.body]
+    if not _in_box(float(obj[0]), float(obj[1]), float(obj[2]),
+                   sim.z_box_rest, sim.box_xy):
         st["lift_steps"] = 0
         return False
-    st["lifted"] = True
+    st["placed"] = True
     st["lift_steps"] += 1
     return st["lift_steps"] >= HOLD_STEPS
 
 
 def _trial_loop(sim, renderer, runner, st: dict, errors: list,
                 goal: np.ndarray, target: np.ndarray, *, use_pose: bool,
-                max_steps: int, task: str, device: str,
-                rest_z: float) -> None:
+                max_steps: int, task: str, device: str) -> None:
     """Policy-step loop; mutates st/errors/goal/target in place."""
     servo_step = MAX_STEP_TICKS // 2
     for step in range(max_steps):
@@ -245,14 +266,14 @@ def _trial_loop(sim, renderer, runner, st: dict, errors: list,
             st["approached"] = True
         if sim.attached:
             st["grasped"] = True
-        if _hold_step(sim, rest_z, st):
+        if _hold_step(sim, st):
             st["success"] = True
             break
 
 
 def _trial_record(seed: int, st: dict, errors: list, use_pose: bool) -> dict:
     stage = (
-        "lift" if st["lifted"]
+        "place" if st["placed"]
         else "grasp" if st["grasped"]
         else "approach" if st["approached"]
         else "start"
@@ -275,22 +296,49 @@ def run_trial(sim, renderer, runner, *, use_pose: bool, seed: int,
               max_steps: int, task: str, device: str) -> tuple[dict, list]:
     """One trial. Returns (trial record, per-step pose errors mm)."""
     rng = np.random.default_rng(seed)
-    x, y, yaw = _sample_desktop(rng)
-    _, _, rest_z = sim.place(x, y, yaw)
+    # same sampling distribution as collect (shape/size/colour)
+    name = POOL[int(rng.integers(len(POOL)))]
+    color = COLOR_NAMES[int(rng.integers(len(COLOR_NAMES)))]
+    if name == "box":
+        lo, hi = BOX_HALF_RANGE
+        if rng.random() < 0.5:
+            h = float(rng.uniform(lo, hi))
+            sim.activate(name, box_half=(h, h, h), color=color)
+        else:
+            hx = float(rng.uniform(1.4 * lo, hi))
+            hy = float(rng.uniform(lo, hx / 1.4))
+            hz = float(rng.uniform(lo, hi))
+            sim.activate(name, box_half=(hx, hy, hz), color=color)
+    elif name == "cyl":
+        sim.activate(name, cyl_r=float(rng.uniform(*CYL_R_RANGE)),
+                     cyl_h=float(rng.uniform(*CYL_H_RANGE)), color=color)
+    else:
+        sim.activate(name, color=color)
+    # language varies per trial (same templates as collect)
+    if name == "box":
+        sz = sim.model.geom("box_body").size
+        shape_word = "cube" if abs(float(sz[0]) - float(sz[1])) < 0.004 else "block"
+    else:
+        shape_word = {"cyl": "cylinder", "prism": "prism"}[name]
+    task = make_task(shape_word, color, rng)
+    box_xy = _sample_box(rng)
+    sim.set_box(*box_xy, yaw=float(rng.uniform(-math.pi, math.pi)))
+    x, y, yaw = _sample_desktop(rng, box_xy)
+    sim.place(x, y, yaw)
     runner.reset()
     goal = np.array(
         [rad_to_ticks(float(q)) for q in sim.q_home], dtype=np.int64
     )
     target = goal.copy()
     st = {
-        "approached": False, "grasped": False, "lifted": False,
+        "approached": False, "grasped": False, "placed": False,
         "success": False, "hits": 0, "lift_steps": 0, "steps": 0,
     }
     errors: list[float] = []
     _trial_loop(
         sim, renderer, runner, st, errors, goal, target,
         use_pose=use_pose, max_steps=max_steps, task=task,
-        device=device, rest_z=rest_z,
+        device=device,
     )
     return _trial_record(seed, st, errors, use_pose), errors
 
@@ -391,7 +439,8 @@ def _run_trials(sim, renderer, runner, *, mode: str, use_pose: bool,
 
 
 def run_eval(runner, *, use_pose: bool, trials: int, out_dir,
-             max_steps: int = 400, seed_base: int = 0, task: str = TASK,
+             max_steps: int = 800,  # 16 s at 50 Hz (same budget as 400@25Hz)
+             seed_base: int = 0, task: str = TASK,
              device: str = "cpu", gate: dict | None = None,
              ckpt_label: str | None = None) -> dict:
     """Run `trials` paired-seed rollouts; write out_dir/results.json.
@@ -460,7 +509,7 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         help="baseline: omit observation.pose",
     )
     ap.set_defaults(pose=False)
-    ap.add_argument("--max-steps", type=int, default=400)
+    ap.add_argument("--max-steps", type=int, default=800)
     ap.add_argument(
         "--seed", type=int, default=0,
         help="seed base; trial i uses seed+i (paired across modes)",

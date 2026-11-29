@@ -43,20 +43,17 @@
     <mesh name="wrist_roll_pitch_so101_v2" content_type="model/stl" file="assets/wrist_roll_pitch_so101_v2.stl"/>
     <mesh name="wrist_roll_follower_so101_v1" content_type="model/stl" file="assets/wrist_roll_follower_so101_v1.stl"/>
     <mesh name="moving_jaw_so101_v1" content_type="model/stl" file="assets/moving_jaw_so101_v1.stl"/>
-    <mesh name="dodeca_white" file="dodeca_white.stl"
-          scale="0.00055 0.00055 0.00055"/>
-    <mesh name="dodeca_black" file="dodeca_black.stl"
-          scale="0.00055 0.00055 0.00055"/>
-    <material name="shell_white" rgba="0.95 0.95 0.95 1" specular="0" shininess="0"/>
-    <material name="tag_black" rgba="0.01 0.01 0.01 1" specular="0" shininess="0"/>
-    <texture name="corner0" type="2d" file="../textures/corner_0.png"/>
-    <material name="corner0" texture="corner0" specular="0" shininess="0"/>
-    <texture name="corner1" type="2d" file="../textures/corner_1.png"/>
-    <material name="corner1" texture="corner1" specular="0" shininess="0"/>
-    <texture name="corner2" type="2d" file="../textures/corner_2.png"/>
-    <material name="corner2" texture="corner2" specular="0" shininess="0"/>
-    <texture name="corner3" type="2d" file="../textures/corner_3.png"/>
-    <material name="corner3" texture="corner3" specular="0" shininess="0"/>
+    <material name="pool_white" rgba="0.94 0.94 0.96 1" specular="0" shininess="0"/>
+    <material name="box_body_mat" rgba="0.75 0.78 0.82 1" specular="0" shininess="0"/>
+    <mesh name="prism" vertex="0.00000 0.03175 0.01500 -0.02750 -0.01588 0.01500 0.02750 -0.01588 0.01500 0.00000 0.03175 -0.01500 -0.02750 -0.01588 -0.01500 0.02750 -0.01588 -0.01500" face="3 5 4 0 1 2 0 3 4 0 4 1 1 4 5 1 5 2 2 5 3 2 3 0"/>
+    <texture name="box_tag" type="2d" file="../textures/box_tag.png"/>
+    <material name="box_tag_mat" texture="box_tag" specular="0" shininess="0"/>
+    <texture name="cube_tag" type="2d" file="../textures/cube_tag.png"/>
+    <material name="cube_tag_mat" texture="cube_tag" specular="0" shininess="0"/>
+    <texture name="cyl_tag" type="2d" file="../textures/cyl_tag.png"/>
+    <material name="cyl_tag_mat" texture="cyl_tag" specular="0" shininess="0"/>
+    <texture name="prism_tag" type="2d" file="../textures/prism_tag.png"/>
+    <material name="prism_tag_mat" texture="prism_tag" specular="0" shininess="0"/>
   </asset>
 
   <visual>
@@ -69,49 +66,61 @@
     <!-- graspable objects: contype=1 conaffinity=5 pairs with floor (1/1)
          and fingers (4/0) but NOT the arm chain (2/0) -- approach never
          knocks objects, only the jaws touch them -->
-    <body name="red_cube" pos="0.24 0 0.022">
-      <freejoint/>
-      <geom name="red_cube_geom" type="box" size="0.022 0.022 0.022" rgba="0.85 0.12 0.08 1"
-            mass="0.08" friction="1.2 0.005 0.0001" contype="1" conaffinity="5"/>
+    <!-- POOL: one object active per episode (collect rebinds + stashes) -->
+    <!-- pool box (cube/brick): size + colour mutated per episode; tag id 13 -->
+    <body name="box" pos="1.45 1.45 0.05">
+      <freejoint name="box_free"/>
+      <geom name="box_body" type="box" size="0.02 0.02 0.02"
+            material="pool_white" mass="0.05"
+            friction="1.0 0.005 0.0001" contype="1" conaffinity="5"/>
+      <geom name="box_tag" type="box" size="0.011 0.011 0.0002"
+            pos="0 0 0.0202" material="cube_tag_mat"
+            contype="0" conaffinity="0"/>
     </body>
-    <body name="banana" pos="0.24 0.13 0.016">
-      <freejoint/>
-      <geom name="banana_geom" type="capsule" size="0.016 0.045"
-            quat="0.7071068 0 0.7071068 0" rgba="0.95 0.85 0.12 1"
-            mass="0.12" friction="1.0 0.005 0.0001" contype="1" conaffinity="5"/>
+    <!-- pool cylinder: r/h mutated per episode; tag id 14 -->
+    <body name="cyl" pos="1.2 1.2 0.05">
+      <freejoint name="cyl_free"/>
+      <geom name="cyl_body" type="cylinder" size="0.02 0.02"
+            material="pool_white" mass="0.05"
+            friction="1.0 0.005 0.0001" contype="1" conaffinity="5"/>
+      <geom name="cyl_tag" type="box" size="0.011 0.011 0.0002"
+            pos="0 0 0.0202" material="cyl_tag_mat"
+            contype="0" conaffinity="0"/>
     </body>
-    <body name="apple" pos="0.20 -0.14 0.032">
-      <freejoint/>
-      <geom name="apple_geom" type="sphere" size="0.032" rgba="0.78 0.1 0.08 1"
-            mass="0.15" friction="1.0 0.005 0.0001" contype="1" conaffinity="5"/>
+    <!-- pool triangular prism (fixed size, inline mesh); tag id 15 -->
+    <body name="prism" pos="1.3 1.45 0.05">
+      <freejoint name="prism_free"/>
+      <geom name="prism_body" type="mesh" mesh="prism"
+            material="pool_white" mass="0.05"
+            friction="1.0 0.005 0.0001" contype="1" conaffinity="5"/>
+      <geom name="prism_tag" type="box" size="0.011 0.011 0.0002"
+            pos="0 0 0.0152" material="prism_tag_mat"
+            contype="0" conaffinity="0"/>
     </body>
-    <body name="cup" pos="0.27 -0.06 0.04">
-      <freejoint/>
-      <geom name="cup_geom" type="cylinder" size="0.03 0.04" rgba="0.15 0.4 0.85 1"
-            mass="0.10" friction="1.0 0.005 0.0001" contype="1" conaffinity="5"/>
+
+    <!-- open-top drop box: static, AprilTag id12 on the inner floor -->
+    <body name="drop_box" pos="0.16 -0.1 0">
+      <geom name="box_floor" type="box" size="0.055 0.055 0.0025"
+            pos="0 0 0.0025" material="box_body_mat"
+            friction="1.2 0.005 0.0001" contype="1" conaffinity="5"/>
+      <geom name="box_wall_n" type="box" size="0.055 0.0025 0.02"
+            pos="0 0.0525 0.025" material="box_body_mat"
+            contype="1" conaffinity="5"/>
+      <geom name="box_wall_s" type="box" size="0.055 0.0025 0.02"
+            pos="0 -0.0525 0.025" material="box_body_mat"
+            contype="1" conaffinity="5"/>
+      <geom name="box_wall_e" type="box" size="0.0025 0.05 0.02"
+            pos="0.0525 0 0.025" material="box_body_mat"
+            contype="1" conaffinity="5"/>
+      <geom name="box_wall_w" type="box" size="0.0025 0.05 0.02"
+            pos="-0.0525 0 0.025" material="box_body_mat"
+            contype="1" conaffinity="5"/>
+      <geom name="box_tag_floor" type="plane" size="0.04 0.04 0.01"
+            pos="0 0 0.0052" material="box_tag_mat"
+            contype="0" conaffinity="0"/>
     </body>
-    <!-- tagged dodecahedron: contype 1 / conaffinity 5 pairs with floor (1/1)
-         and fingers (4/0) but NOT the arm chain (2/0), same as other objects -->
-    <body name="dodeca" pos="0.18 0.06 0.03">
-      <freejoint name="dodeca_free"/>
-      <geom name="dodeca_shell" type="mesh" mesh="dodeca_white" material="shell_white"
-            mass="0.03" friction="1.0 0.005 0.0001" contype="1" conaffinity="5"/>
-      <geom name="dodeca_tags" type="mesh" mesh="dodeca_black" material="tag_black"
-            mass="0" contype="0" conaffinity="0"/>
-    </body>
-    <!-- corner AprilTag planes, visual only, above the floor to avoid z-fighting -->
-    <geom name="corner0" type="plane" pos="-0.25 -0.25 0.001" size="0.03 0.03 0.01" material="corner0" contype="0" conaffinity="0"/>
-    <geom name="corner1" type="plane" pos="0.25 -0.25 0.001" size="0.03 0.03 0.01" material="corner1" contype="0" conaffinity="0"/>
-    <geom name="corner2" type="plane" pos="0.25 0.25 0.001" size="0.03 0.03 0.01" material="corner2" contype="0" conaffinity="0"/>
-    <geom name="corner3" type="plane" pos="-0.25 0.25 0.001" size="0.03 0.03 0.01" material="corner3" contype="0" conaffinity="0"/>
     <camera name="overhead_cam" pos="0 0 0.45" quat="1 0 0 0" fovy="70"/>
     <!-- world axes at desk corner, clear of the base (visual only) -->
-    <geom name="axis_x" type="box" pos="-0.12 -0.18 0.002" size="0.06 0.003 0.003"
-          rgba="0.85 0.15 0.12 1" contype="0" conaffinity="0" mass="0"/>
-    <geom name="axis_y" type="box" pos="-0.18 -0.12 0.002" size="0.003 0.06 0.003"
-          rgba="0.15 0.7 0.2 1" contype="0" conaffinity="0" mass="0"/>
-    <geom name="axis_z" type="box" pos="-0.18 -0.18 0.062" size="0.003 0.003 0.06"
-          rgba="0.15 0.3 0.85 1" contype="0" conaffinity="0" mass="0"/>
     <geom name="backdrop" type="mesh" mesh="dome" material="bg_mat"
           contype="0" conaffinity="0" density="0" group="0"/>
     <light pos="0 0 1.5" dir="0 0 -1" diffuse="0.5 0.5 0.5"/>
@@ -148,7 +157,7 @@
             <geom pos="0 -0.0424 0.0306" quat="0.499998 0.5 0.5 -0.500002" type="mesh" rgba="0.92 0.92 0.92 1" mesh="sts3215_03a_no_horn_v1"/>
             <geom pos="0 -0.028 0.0181" quat="0.499998 -0.5 -0.5 -0.500002" type="mesh" rgba="0.92 0.92 0.92 1" mesh="wrist_roll_pitch_so101_v2"/>
             <body name="gripper_link" pos="0 -0.0611 0.0181" quat="0.0172101 -0.0172081 0.706899 0.706896">
-        <camera name="wrist_cam" pos="0.03 0 0.035" quat="0.6361 -0.3460 0.3296 -0.6058" fovy="65"/>
+        <camera name="wrist_cam" pos="0 -0.06 0.02" quat="0.060594 -0.007627 -0.124604 0.990325" fovy="65"/>
               <inertial pos="0.000213627 0.000245138 -0.025187" quat="0.600717 0.355993 0.35863 0.61951" mass="0.087" diaginertia="4.33735e-05 3.77229e-05 2.42839e-05"/>
               <joint name="wrist_roll" range="-2.74385 2.84121" actuatorfrcrange="-10 10"/>
               <geom pos="0.0077 0.0001 -0.0234" quat="0.707105 -0.707108 0 0" type="mesh" rgba="0.92 0.92 0.92 1" mesh="sts3215_03a_v1" class="finger"/>

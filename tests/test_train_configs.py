@@ -76,7 +76,7 @@ def test_pose_yaml_declares_feature():
     pose_cfg = resolve_policy_config(POSE_YAML)
     feat = pose_cfg.input_features.get("observation.pose")
     assert feat is not None, "pose yaml did not inject observation.pose into input_features"
-    assert list(feat.shape) == [4], feat.shape
+    assert list(feat.shape) == [10], feat.shape
     # Baseline stays stock: no pose feature -> prepare_pose returns None.
     baseline_cfg = resolve_policy_config(BASELINE_YAML)
     assert "observation.pose" not in baseline_cfg.input_features
@@ -139,7 +139,7 @@ def test_smoke_checkpoint_has_pose_norm():
     # Saved policy config carries the feature (controller's assertion point).
     policy_cfg = json.loads((pretrained / "config.json").read_text(encoding="utf-8"))
     assert "observation.pose" in policy_cfg["input_features"]
-    assert list(policy_cfg["input_features"]["observation.pose"]["shape"]) == [4]
+    assert list(policy_cfg["input_features"]["observation.pose"]["shape"]) == [10]
 
     # Saved preprocessor has a normalizer entry for pose (brief Step 1 / Step 4).
     pre = json.loads((pretrained / "policy_preprocessor.json").read_text(encoding="utf-8"))
@@ -147,4 +147,4 @@ def test_smoke_checkpoint_has_pose_norm():
     assert normalizers, f"no normalizer_processor step in {pretrained / 'policy_preprocessor.json'}"
     feats = normalizers[0]["config"]["features"]
     assert "observation.pose" in feats, sorted(feats)
-    assert list(feats["observation.pose"]["shape"]) == [4]
+    assert list(feats["observation.pose"]["shape"]) == [10]

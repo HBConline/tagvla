@@ -44,7 +44,7 @@ CAM_WRIST_NAME = "DSJ-2062-309"  # wrist (DSHOW 30fps OK)
 CAM_W, CAM_H = 640, 480
 
 RAD_PER_TICK = 2 * math.pi / 4096
-EVAL_HZ = 25.0
+EVAL_HZ = 50.0  # policy rate matches the 50 Hz dataset (2026-11-27)
 MAX_STEP_TICKS = 80  # per 25 Hz step; servo loop halves it at 50 Hz
 BUF_MAX = 40         # policy-thread buffer: 1.6 s of actions at 25 Hz
 PREFILL = 25         # actions required before torque engages (1 s)

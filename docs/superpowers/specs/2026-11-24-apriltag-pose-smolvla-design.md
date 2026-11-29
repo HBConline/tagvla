@@ -22,6 +22,14 @@
 
 **本阶段只做一件事**：MuJoCo 全链路验证（渲染帧 → AprilTag 检测 → XYZ → pose token → 策略 → 抓取），成功率对比「带 pose」vs「不带 pose」。
 
+**项目终极目标（2026-11-26 人工裁决，凌驾于阶段目标之上）**：
+真机 pick-and-place 的**数据成本最小化——零真机采集或少数量级采集**。
+机制：仿真脚本示范免费（无人工遥操作）+ AprilTag 度量通道是域不变量
+（PnP 数学真机同构）→ 策略对像素外观的依赖被度量 token 分流 →
+sim2real 不再需要大量真机数据校准视觉映射。
+验证形式：数据效率曲线（成功率 vs 训练数据量 / 真机演示数 N），
+TagVLA 在 N≈0 达到 baseline 满数据的成功率。
+
 ## 2. 目标 / 非目标 / 反目标
 
 ### 目标
@@ -167,3 +175,62 @@
 4. 两个 checkpoint 训练完成，loss 正常
 5. 50×2 评测产出成功率对比 + 检测统计
 6. 全程未改 Transformer、未解冻视觉编码器、评测未用真值
+
+---
+
+## 8. TagVLA-full 架构（2026-11-26 增补，当前主线）
+
+> 本章覆盖 §4.1 的 pose 注入方案：单 token 版本降级为消融组
+> TagVLA-lite（组 C），TagVLA-full（组 D）为主角。数据 pose 维度
+> 一律以本章为准（10 维），§4.1 的 4 维表述作废。
+
+### 8.1 动机
+
+v1 单 token 是"序列里的一个访客"——靠 attention 想起来才被使用。
+full 把度量信息改造成**双通道渗透**：进视觉注意力（看哪）+ 逐层调制
+动作专家（怎么动），服务零采集迁移（度量通道域不变，外观依赖最小化）。
+
+### 8.2 四机制
+
+1. **度量流 3 token**：`[x,y,z]→metric_pos MLP`、`[quat]→metric_rot MLP`、
+   `visible→Embedding`，各成一 token 追加在 state 之后；`att_masks=1`。
+2. **像素锚定**：内参（fovy70, 640×480 → f=342.84）把 Tag 投影为
+   归一化 (u,v)；Fourier 编码（4 octaves, 18 维）→ `anchor_mlp`，
+   以 σ=0.12 高斯权重加到 ViT patch token 上（含 resize-with-padding
+   的 letterbox 坐标映射）。**"往这看"直接进冻结视觉流。**
+3. **adaLN-zero 动作专家**：每专家层 `Linear(H→3E)` 产生 (γ,β,α)，
+   层前 `h←h·(1+γ)+β`、MLP 残差后 `out←out·(1+α)`；**末层零初始化 →
+   训练起点严格等价于 lite**（DiT 配方，仅调制专家流 index=1，
+   冻结 VLM 流不动）。
+4. **可见性硬门控**：`g = sigmoid(vis_gate(vis_e)) × visible`——
+   visible=0 时度量通路（锚定+adaLN+pooling）整体关闭，
+   评测置零 ablation 即架构内置行为。
+
+### 8.3 数据与配置契约
+
+- `observation.pose` = **10 维** `[x,y,z,qw,qx,qy,qz,visible,u,v]`；
+  `pose_dim=10`，`max_pose_dim=12`；训练 GT 与评测 PnP 同源（Tag 位姿，
+  随机尺寸下不做中心还原——无泄露）。
+- 新 config 字段：`n_metric_tokens=3, pixel_anchor=true,
+  anchor_sigma=0.12, adaln_expert=true, policy_img_hw=(480,640)`。
+- 新头全部纳入 `train_pose_proj` 梯度门与 PEFT target regex。
+- 增广不变：xyz σ5mm 高斯 + 整条 drop p=0.25（drop → visible=0 → 门关）。
+
+### 8.4 实验矩阵（四组）
+
+| 组 | 内容 | 角色 |
+|---|---|---|
+| A | baseline 纯视觉 | 学习上限 / 数据成本对照 |
+| B | 经典 Tag 伺服（检测→IK 脚本，零学习） | 零采集但无泛化的兜底 |
+| C | TagVLA-lite（单 token，v1） | 架构消融 |
+| D | **TagVLA-full（本章四件套）** | 主角 |
+
+主图：数据效率曲线（成功率 vs 数据量）+ 四组成功率对比 +
+（可选）pose 噪声 σ 曲线。统计用配对种子（McNemar/配对比例）。
+
+### 8.5 验收（本章追加，叠加于 §7）
+
+1. full 前向+推理冒烟：loss 有限、action chunk 有限（已有）
+2. 20 步真训练不炸、ckpt 含全部新头（已有）
+3. 数据集 10 维重采 ≥1000 条（现有 8 维数据作废）
+4. 四组评测跑通，report 出对比表

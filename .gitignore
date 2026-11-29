@@ -11,3 +11,4 @@ MUJOCO_LOG.TXT
 scene_check*.png
 shot_*.png
 .superpowers/
+dist/

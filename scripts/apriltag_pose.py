@@ -107,6 +107,61 @@ def pose_from_rgb(
     return np.array([est[0], est[1], est[2], 1.0], dtype=np.float64)
 
 
+
+
+# --- pool top-tag estimator (2026-11-26: no dodeca in the scene) ---
+
+POLICY_W, POLICY_H = 640, 480
+POLICY_FY = 0.5 * POLICY_H / np.tan(np.deg2rad(70.0) / 2.0)
+POLICY_FX = POLICY_FY
+POLICY_CX, POLICY_CY = POLICY_W / 2.0, POLICY_H / 2.0
+POOL_TAG_S_M = 0.022          # full side of every pool top tag (merge POOL_TAG_HALF*2)
+POOL_TAG_BORDER_FRAC = 8.0 / 10.0  # black border fraction of the 10x10 tag
+
+
+def tag_pose_from_rgb(
+    rgb: np.ndarray,
+    K: np.ndarray,
+    tag_id: int,
+    tag_s_m: float = POOL_TAG_S_M,
+) -> np.ndarray:
+    """Detect one pool top tag (id 13/14/15) -> TAG pose in world frame.
+
+    Returns ``np.ndarray(10,)`` = ``[x, y, z, qw, qx, qy, qz, visible, u, v]``.
+    The observation is the TAG pose itself (train GT == eval PnP; object
+    centre recovery would need the random per-episode size). ``visible==0``
+    yields all zeros. Static overhead_cam pose assumed.
+    """
+    gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+    dets = detect_faces(gray, _get_detector())
+    det = next((d for d in dets if d.tag_id == tag_id), None)
+    if det is None:
+        return np.zeros(10, dtype=np.float64)
+    # detector corners sit on the black-border outer edge = 0.8 * full side
+    rvec, tvec = solve_tag_pose(
+        det.corners, tag_s_m * POOL_TAG_BORDER_FRAC, K
+    )
+    if rvec is None:
+        return np.zeros(10, dtype=np.float64)
+    pos = cam_to_world(np.asarray(tvec, dtype=np.float64).reshape(3)).reshape(3)
+    R_cv, _ = cv2.Rodrigues(rvec)
+    # CV camera frame -> MuJoCo world (same map as cam_to_world for points)
+    R_w = OVERHEAD_ROT @ R_CV_TO_MJ @ R_cv
+    quat = np.zeros(4)
+    mujoco.mju_mat2Quat(quat, R_w.reshape(-1))
+    # pixel anchor (u,v): project the tag into the POLICY frame (640x480).
+    # Side render is 1600x1200 but the anchor is resolution-independent
+    # when projected with policy intrinsics from the metric position.
+    z_cam = max(OVERHEAD_POS[2] - float(pos[2]), 1e-3)
+    u = (POLICY_FX * float(pos[0]) / z_cam + POLICY_CX) / POLICY_W
+    v = (POLICY_FY * float(pos[1]) / z_cam + POLICY_CY) / POLICY_H
+    return np.array([pos[0], pos[1], pos[2],
+                     quat[0], quat[1], quat[2], quat[3], 1.0,
+                     float(np.clip(u, 0.0, 1.0)),
+                     float(np.clip(v, 0.0, 1.0))],
+                    dtype=np.float64)
+
+
 # --- inline copies from vision_live.py (adapted static-camera body) ---
 
 

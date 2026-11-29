@@ -1,7 +1,7 @@
 """Task 3 integration smoke: real smolvla_base forward with and without pose.
 
 Loads `checkpoints/smolvla_base` locally (HF_HUB_OFFLINE=1), builds a random
-batch (1x480x640 images, state (1,6), optional pose (1,4)) and runs
+batch (1x480x640 images, state (1,6), optional pose (1,10)) and runs
 `policy.forward` on GPU (or CPU fallback):
 
   A. baseline config (pose undeclared)  -> loss finite, model.forward gets pose=None
@@ -60,7 +60,10 @@ def _make_batch(policy, cfg, device, with_pose: bool) -> dict:
     batch[OBS_LANGUAGE_ATTENTION_MASK] = enc["attention_mask"].bool().to(device)
 
     if with_pose:
-        batch[POSE_KEY] = torch.tensor([[0.10, -0.05, 0.02, 1.0]], device=device)
+        # TagVLA-full raw pose: xyz + quat(wxyz) + vis + u,v  (10 dims)
+        batch[POSE_KEY] = torch.tensor(
+            [[0.10, -0.05, 0.02, 1.0, 0.0, 0.0, 0.0, 1.0, 0.5, 0.5]],
+            device=device)
     return batch
 
 
@@ -105,7 +108,7 @@ def test_forward_with_and_without_pose():
         )
 
         # --- B: declared + pose in batch ----------------------------------
-        cfg.input_features[POSE_KEY] = PolicyFeature(type=FeatureType.STATE, shape=(4,))
+        cfg.input_features[POSE_KEY] = PolicyFeature(type=FeatureType.STATE, shape=(10,))
         batch_pose = _make_batch(policy, cfg, device, with_pose=True)
         loss, _ = policy.forward(dict(batch_pose))
         _assert_finite_scalar(loss, "forward with pose")
@@ -114,10 +117,10 @@ def test_forward_with_and_without_pose():
         assert pose.shape == (1, cfg.max_pose_dim), (
             f"forwarded pose shape {tuple(pose.shape)} != (1, {cfg.max_pose_dim})"
         )
-        assert torch.allclose(pose[:, :4], batch_pose[POSE_KEY]), (
-            "raw pose 4-vector not passed through prepare_pose"
+        assert torch.allclose(pose[:, :10], batch_pose[POSE_KEY]), (
+            "raw pose 10-vector not passed through prepare_pose"
         )
-        assert torch.all(pose[:, 4:] == 0), "pose padding must be zeros"
+        assert torch.all(pose[:, 10:] == 0), "pose padding must be zeros"
 
         # --- C: declared, batch lacks key -> zeros ------------------------
         loss, _ = policy.forward(dict(batch))

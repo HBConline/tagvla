@@ -1,7 +1,7 @@
 """Read-side pose augmentation for the AprilTag-pose SmolVLA experiment (spec §5⚙).
 
 `augment_pose` operates on RAW pose vectors in metres (the dataset's
-``observation.pose`` column, `[x, y, z, visible]`):
+``observation.pose`` column, `[x, y, z, (quat...), visible]`):
 
 - xyz gets Gaussian noise with ``sigma_m`` (default 5 mm);
 - with probability ``drop_p`` (default 0.25) the WHOLE vector is zeroed,
@@ -36,7 +36,7 @@ def augment_pose(
     """Augment a clean pose tensor: xyz Gaussian noise + whole-vector drop.
 
     Args:
-        pose: ``(..., 4)`` raw pose ``[x, y, z, visible]`` in metres.
+        pose: ``(..., D)`` raw pose; first 3 dims are xyz in metres.
         sigma_m: Gaussian noise sigma on xyz, in metres (default 5 mm).
         drop_p: probability of zeroing the ENTIRE vector (incl. visible).
         gen: optional ``torch.Generator`` for deterministic tests. Must be a
@@ -45,16 +45,18 @@ def augment_pose(
 
     Returns:
         A new tensor with the same shape/dtype as ``pose``; the input is not
-        mutated. Dropped rows are exactly zero on all 4 dims.
+        mutated. Dropped rows are exactly zero on all D dims.
     """
-    if pose.shape[-1] != 4:
-        raise ValueError(f"expected pose last dim 4 ([x,y,z,visible]), got shape {tuple(pose.shape)}")
+    dim = pose.shape[-1]
+    if dim < 4:
+        raise ValueError(f"expected pose last dim >= 4, got shape {tuple(pose.shape)}")
     if not pose.is_floating_point():
         raise TypeError(f"expected floating-point pose, got dtype {pose.dtype}")
 
     out = pose.clone()
-    flat = out.reshape(-1, 4)
+    flat = out.reshape(-1, dim)
 
+    # noise xyz only (quat/scale/visible stay clean; drop handles absence)
     noise = torch.randn(flat.shape[0], 3, device=flat.device, dtype=flat.dtype, generator=gen)
     flat[:, :3] += noise * sigma_m
 

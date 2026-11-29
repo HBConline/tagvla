@@ -20,7 +20,9 @@ def _model() -> mujoco.MjModel:
 
 def test_scene_exists_and_loads():
     m = _model()
-    assert mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, "dodeca") >= 0
+    for name in ("box", "cyl", "prism", "drop_box"):
+        assert mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, name) >= 0, name
+    assert mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, "dodeca") < 0
     assert mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_CAMERA, "overhead_cam") >= 0
     assert mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_CAMERA, "wrist_cam") >= 0
 
@@ -30,57 +32,79 @@ def test_graspable():
     assert 2.227 * 0.022 < 0.055
 
 
-def test_mesh_scale():
+def test_pool_meshes_and_tags():
+    """Inline prism mesh exists; pool top tags are thin boxes on free bodies."""
     m = _model()
-    mid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_MESH, "dodeca_white")
-    assert mid >= 0
-    assert np.allclose(m.mesh_scale[mid], 0.00055, rtol=1e-6)
-    # white mesh geom must exist and reference that mesh
-    white_geoms = [
-        g for g in range(m.ngeom)
-        if m.geom_type[g] == mujoco.mjtGeom.mjGEOM_MESH and m.geom_dataid[g] == mid
-    ]
-    assert len(white_geoms) >= 1
-    # vertex-to-vertex span of the geom's mesh (= 2 x circumradius
-    # = 2 x 1.401 x edge, in [0.060, 0.063] m)
-    adr, num = m.mesh_vertadr[mid], m.mesh_vertnum[mid]
-    verts = m.mesh_vert[adr:adr + num]
-    span = 2.0 * float(np.linalg.norm(verts, axis=1).max())
-    assert 0.060 <= span <= 0.063, span
+    prism = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_MESH, "prism")
+    assert prism >= 0, "inline prism mesh missing"
+    for tag in ("box_tag", "cyl_tag", "prism_tag"):
+        gid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_GEOM, tag)
+        assert gid >= 0, tag
+        # thin box (planes are illegal on free bodies)
+        assert m.geom_type[gid] == mujoco.mjtGeom.mjGEOM_BOX
+        assert abs(float(m.geom_size[gid][2])) <= 0.001, m.geom_size[gid]
+    # no legacy dodeca meshes
+    assert mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_MESH, "dodeca_white") < 0
 
 
-def test_camera_and_corners():
+def test_camera_and_box():
+    """2026-11-26 scene: only dodeca + open drop box; overhead cam z=0.45."""
     m = _model()
     cam = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_CAMERA, "overhead_cam")
     assert m.cam_pos[cam][2] == 0.45
-    # four corner tag planes at (+-0.25, +-0.25)
-    xys = set()
+    bodies = {m.body(i).name for i in range(m.nbody)}
+    assert "drop_box" in bodies
+    for pool in ("box", "cyl", "prism"):
+        assert pool in bodies
+    # no dodeca any more (2026-11-26), clutter gone
+    for gone in ("dodeca", "dodeca08", "dodeca11",
+                 "red_cube", "banana", "apple", "cup"):
+        assert gone not in bodies
+    # no corner-tag geoms any more
     for i in range(m.ngeom):
         mat_id = m.geom_matid[i]
         if mat_id < 0:
             continue
         name = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_MATERIAL, mat_id)
-        if name and name.startswith("corner"):
-            x, y = m.geom_pos[i][0], m.geom_pos[i][1]
-            xys.add((round(float(x), 3), round(float(y), 3)))
-            # plane size[0:1] are half-extents: 0.03 -> full side 0.06 m (spec §4.6)
-            assert np.allclose(m.geom_size[i][:2], 0.03, atol=1e-9), m.geom_size[i]
-    assert xys == {(0.25, 0.25), (0.25, -0.25), (-0.25, 0.25), (-0.25, -0.25)}
+        assert not (name and name.startswith("corner")), name
 
 
-def test_corner_tag_side():
-    # spec §4.6: corner tag full side is 0.06 m
+def test_box_geometry():
+    """Open box: 11 cm outer, 10 cm inner, 4 cm walls, tag plane on floor."""
     m = _model()
-    sides = []
+    bid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, "drop_box")
+    assert bid >= 0
+    np.testing.assert_allclose(m.body_pos[bid][:2], (0.16, -0.10), atol=1e-9)
+    names = {}
     for i in range(m.ngeom):
-        mat_id = m.geom_matid[i]
-        if mat_id < 0:
-            continue
-        name = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_MATERIAL, mat_id)
-        if name and name.startswith("corner"):
-            sides.append(2.0 * float(m.geom_size[i][0]))
-    assert len(sides) == 4
-    assert np.allclose(sides, 0.06, atol=1e-9), sides
+        n = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_GEOM, i)
+        if n:
+            names[n] = i
+    for g in ("box_floor", "box_wall_n", "box_wall_s", "box_wall_e",
+              "box_wall_w", "box_tag_floor"):
+        assert g in names, g
+    floor = names["box_floor"]
+    # floor half-extents 0.055 -> 11 cm outer
+    assert np.allclose(m.geom_size[floor][:2], 0.055, atol=1e-9)
+    wall = names["box_wall_n"]
+    # wall height half 0.02 -> 4 cm walls, rim top at 0.045
+    assert np.isclose(m.geom_size[wall][2], 0.02, atol=1e-9)
+    # tag plane present on the inner floor
+    tag = names["box_tag_floor"]
+    assert m.geom_type[tag] == mujoco.mjtGeom.mjGEOM_PLANE
+    # and the texture is the id-12 tag
+    mat_id = int(m.geom_matid[tag])
+    mat = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_MATERIAL, mat_id)
+    assert mat == "box_tag_mat"
+
+
+def test_no_clutter_geoms():
+    m = _model()
+    for i in range(m.ngeom):
+        n = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_GEOM, i) or ""
+        for bad in ("red_cube", "banana", "apple", "cup", "axis_x",
+                    "axis_y", "axis_z"):
+            assert bad not in n, n
 
 
 def test_faces_npz():

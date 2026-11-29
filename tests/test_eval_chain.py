@@ -10,7 +10,7 @@ Three tests per brief:
                                       pose_err_mean_mm; pose comes from the
                                       1600x1200 side render, never the
                                       640x480 policy frames (Review Focus 5)
-  3. test_forced_drop_visible_zero — pose_from_rgb forced to visible=0 ->
+  3. test_forced_drop_visible_zero — tag_pose_from_rgb forced to visible=0 ->
                                       trial completes, pose_hit=false, no crash
                                       (Review Focus 2)
 
@@ -74,13 +74,13 @@ def _install_side_spy(mod, monkeypatch):
 def _install_pose_spy(mod, monkeypatch):
     """Spy pose_from_rgb: record every input shape, keep real detection."""
     shapes = []
-    real = mod.pose_from_rgb
+    real = mod.tag_pose_from_rgb
 
-    def spy(rgb, K, faces, tag_s_m):
+    def spy(rgb, K, tag_id):
         shapes.append(tuple(rgb.shape))
-        return real(rgb, K, faces, tag_s_m)
+        return real(rgb, K, tag_id)
 
-    monkeypatch.setattr(mod, "pose_from_rgb", spy)
+    monkeypatch.setattr(mod, "tag_pose_from_rgb", spy)
     return shapes
 
 
@@ -91,15 +91,15 @@ def _assert_side_chain(side_calls, pose_shapes):
         name == "overhead_cam" and w == 1600 and h == 1200
         for name, w, h in side_calls
     ), f"side render calls wrong: {side_calls}"
-    assert len(pose_shapes) >= 1, "pose_from_rgb never called"
+    assert len(pose_shapes) >= 1, "tag_pose_from_rgb never called"
     assert len(pose_shapes) == len(side_calls), (
-        "every side render must feed exactly one pose_from_rgb call"
+        "every side render must feed exactly one tag_pose_from_rgb call"
     )
     assert all(s == (1200, 1600, 3) for s in pose_shapes), (
         f"detection got non-side shapes: {pose_shapes}"
     )
     assert (480, 640, 3) not in pose_shapes, (
-        "policy frame shape reached pose_from_rgb"
+        "policy frame shape reached tag_pose_from_rgb"
     )
 
 
@@ -109,7 +109,7 @@ def _assert_batch_pose(stub):
     assert stub.batches, "policy.select_action never called"
     batch0 = stub.batches[0]
     assert "observation.pose" in batch0, "pose key missing from batch"
-    assert tuple(batch0["observation.pose"].shape) == (1, 4), (
+    assert tuple(batch0["observation.pose"].shape) == (1, 10), (
         f"pose batch shape {tuple(batch0['observation.pose'].shape)}"
     )
 
@@ -195,12 +195,12 @@ def test_single_step_chain_stub(monkeypatch, tmp_path):
 
 
 def test_forced_drop_visible_zero(monkeypatch, tmp_path):
-    """pose_from_rgb forced to [0,0,0,0]: trial completes, pose_hit=false."""
+    """tag_pose_from_rgb forced to all-zero (visible=0): trial completes, pose_hit=false."""
     mod = _load_module()
     stub = _StubPolicy()
     monkeypatch.setattr(
-        mod, "pose_from_rgb",
-        lambda *a, **k: np.zeros(4, dtype=np.float64),
+        mod, "tag_pose_from_rgb",
+        lambda *a, **k: np.zeros(10, dtype=np.float64),
     )
 
     out_dir = tmp_path / "pose"

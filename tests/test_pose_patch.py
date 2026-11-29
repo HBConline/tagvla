@@ -23,14 +23,14 @@ def _bare_policy(config: SmolVLAConfig | None = None) -> SmolVLAPolicy:
 
 
 def _declare_pose(config: SmolVLAConfig) -> None:
-    config.input_features[POSE_KEY] = PolicyFeature(type=FeatureType.STATE, shape=(4,))
+    config.input_features[POSE_KEY] = PolicyFeature(type=FeatureType.STATE, shape=(10,))
 
 
 def test_config_fields():
     """SmolVLAConfig defaults: pose_dim=4, max_pose_dim=8, train_pose_proj=True."""
     cfg = SmolVLAConfig()
-    assert cfg.pose_dim == 4, f"pose_dim={cfg.pose_dim} != 4"
-    assert cfg.max_pose_dim == 8, f"max_pose_dim={cfg.max_pose_dim} != 8"
+    assert cfg.pose_dim == 10, f"pose_dim={cfg.pose_dim} != 10"
+    assert cfg.max_pose_dim == 12, f"max_pose_dim={cfg.max_pose_dim} != 12"
     assert cfg.train_pose_proj is True, f"train_pose_proj={cfg.train_pose_proj!r} != True"
 
 
@@ -63,7 +63,7 @@ def test_prepare_pose_missing_key_zeros():
     out = policy.prepare_pose(batch)
     assert out.shape == (b, cfg.max_pose_dim), f"shape={tuple(out.shape)} != (2, 8)"
     assert torch.all(out == 0), "missing key must yield all-zero pose (visible=0)"
-    assert torch.all(out[:, 3] == 0), "visible slot must be 0"
+    assert torch.all(out[:, 7] == 0), "visible slot (idx 7) must be 0"
 
 
 def test_prepare_pose_undeclared_none():

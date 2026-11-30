@@ -89,9 +89,10 @@ def test_box_geometry():
     wall = names["box_wall_n"]
     # wall height half 0.02 -> 4 cm walls, rim top at 0.045
     assert np.isclose(m.geom_size[wall][2], 0.02, atol=1e-9)
-    # tag plane present on the inner floor
+    # tag pad present on the inner floor (thin BOX, not plane: plane UVs
+    # mirror the pattern and the detector cannot decode it)
     tag = names["box_tag_floor"]
-    assert m.geom_type[tag] == mujoco.mjtGeom.mjGEOM_PLANE
+    assert m.geom_type[tag] == mujoco.mjtGeom.mjGEOM_BOX
     # and the texture is the id-12 tag
     mat_id = int(m.geom_matid[tag])
     mat = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_MATERIAL, mat_id)

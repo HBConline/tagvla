@@ -42,9 +42,15 @@ import torch
 # allow `import apriltag_pose` / `collect_dodeca_demos` whether run as script
 # or loaded from tests (same pattern as pose_gate.py)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from apriltag_pose import camera_K, render_side, tag_pose_from_rgb  # noqa: E402
+from apriltag_pose import (  # noqa: E402
+    POOL_TAG_S_M,
+    camera_K,
+    render_side,
+    tag_pose_from_rgb,
+)
 from collect_dodeca_demos import (  # noqa: E402
-    BOX_HALF_RANGE, COLOR_NAMES, CYL_H_RANGE, CYL_R_RANGE, POOL,
+    BOX_HALF_RANGE, COLOR_NAMES, CYL_H_RANGE, CYL_R_RANGE, POLICY_CX,
+    POLICY_CY, POLICY_FX, POLICY_FY, POLICY_H, POLICY_W, POOL,
     POOL_TAG_IDS, TASK, _Sim, _in_box, _sample_box, _sample_desktop, make_task,
 )
 from eval_smolvla_so101 import (  # noqa: E402
@@ -77,6 +83,26 @@ GRIP_RELEASE_MIN = 1.0                # rad: jaws opened past this = release
                                        # never accumulate HOLD_STEPS)
 APPROACH_M = 0.10                     # segment metric: TCP within 10 cm of obj
 STAGES = ("start", "approach", "grasp", "lift", "place")
+# --- robustness profile (pose ablation x sensory degradation) ---
+BOX_TAG_ID = 12                 # drop-box inner-floor tag: wrong-pose feed
+BOX_TAG_S_M = 0.08              # box tag full side (BOX_TAG_HALF*2), PnP scale
+HARD_BRIGHT = 0.55              # domain "hard": brightness scale
+HARD_CONTRAST = 0.75            # domain "hard": contrast about mid-grey
+HARD_SIGMA = 15.0               # domain "hard": additive Gaussian sigma (8-bit)
+
+
+def _perturb(img: np.ndarray, nrng: np.random.Generator) -> np.ndarray:
+    """Sensory degradation: contrast -> brightness -> additive Gaussian noise.
+
+    Applied to EVERY camera frame (policy top/wrist AND the side detection
+    render) so the tag pipeline degrades honestly under domain shift.
+    Deterministic per trial via nrng (seeded from the paired trial seed).
+    """
+    x = img.astype(np.float32)
+    x = (x - 127.5) * HARD_CONTRAST + 127.5
+    x *= HARD_BRIGHT
+    x += nrng.normal(0.0, HARD_SIGMA, x.shape).astype(np.float32)
+    return np.clip(x, 0, 255).astype(np.uint8)
 
 
 def check_gate(gate_path: Path = GATE_JSON) -> dict | None:
@@ -172,23 +198,63 @@ def _render_policy(renderer, data) -> tuple[np.ndarray, np.ndarray]:
     return top, wrist
 
 
-def _detect_side(sim) -> np.ndarray:
-    """Side-path detection for the ACTIVE pool object's top tag (8D)."""
+def _detect_side(sim, tag_id: int | None = None,
+                 domain: str = "clean",
+                 nrng: np.random.Generator | None = None) -> np.ndarray:
+    """Side-path detection for the ACTIVE pool object's top tag (10D).
+
+    tag_id override = wrong-pose control (drop-box tag id 12): same render
+    cost, spatially plausible, visible~1, but content is the box, not the
+    object. domain="hard" perturbs the side render too (honest detection
+    degradation under sensory shift).
+    """
     m, d = sim.model, sim.data
     if m.vis.global_.offwidth < SIDE_W:
         m.vis.global_.offwidth = SIDE_W
         m.vis.global_.offheight = SIDE_H
     rgb = render_side(m, d, "overhead_cam", width=SIDE_W, height=SIDE_H)
+    if domain == "hard" and nrng is not None:
+        rgb = _perturb(rgb, nrng)
     K = camera_K(m, "overhead_cam", SIDE_W, SIDE_H)
-    tag_id = POOL_TAG_IDS[sim.active]
-    return tag_pose_from_rgb(rgb, K, tag_id)
+    if tag_id is None:
+        tag_id = POOL_TAG_IDS[sim.active]
+        return tag_pose_from_rgb(rgb, K, tag_id)
+    return tag_pose_from_rgb(rgb, K, tag_id, tag_s_m=BOX_TAG_S_M)
 
 
-def _detect_step(sim, use_pose: bool) -> tuple[np.ndarray | None, float | None]:
-    """Pose-mode detection for one step: (pose_vec, err_mm or None)."""
-    if not use_pose:
-        return None, None
-    pose_vec = _detect_side(sim)
+def _detect_step(sim, pose_feed: str, domain: str,
+                 nrng: np.random.Generator | None
+                 ) -> tuple[np.ndarray | None, float | None]:
+    """Pose-channel feed for one step: (pose_vec, err_mm or None).
+
+    pose_feed: correct = object tag, err scored vs object GT;
+               box     = drop-box tag (wrong content, err not scored);
+               zero    = all-zero vector (visible=0), NO side render —
+                         exactly the training drop convention.
+    """
+    if pose_feed == "off":
+        return None, None  # baseline: no key, NO side render
+    if pose_feed == "zero":
+        return np.zeros(10, dtype=np.float32), None
+    if pose_feed == "box":
+        # Synthetic WRONG-content control: GT pose of the DROP-BOX floor tag
+        # (id 12), visible=1 always, u,v projected like training. No detector
+        # (the arm hovers over the box at home and occludes id12 in the
+        # render, so a real detection would degenerate to visible=0).
+        # Spatially plausible + always on, but the content is the box, not
+        # the object — if the model uses pose CONTENT this should hurt.
+        bid = sim.model.body("drop_box").id
+        qw, qx, qy, qz = (float(v) for v in sim.model.body_quat[bid])
+        x, y = sim.box_xy
+        z = 0.005  # floor-tag height (box body z is fixed; xy+yaw vary)
+        z_cam = max(0.45 - z, 1e-3)
+        u = (POLICY_FX * x / z_cam + POLICY_CX) / POLICY_W
+        v = (POLICY_FY * y / z_cam + POLICY_CY) / POLICY_H
+        pose_vec = np.array(
+            [x, y, z, qw, qx, qy, qz, 1.0, u, v], dtype=np.float32,
+        )
+        return pose_vec, None  # different target: object-GT error N/A
+    pose_vec = _detect_side(sim, domain=domain, nrng=nrng)
     if pose_vec[7] != 1.0:
         return pose_vec, None
     gt = sim.data.geom_xpos[sim.tag_geom]
@@ -238,17 +304,25 @@ def _hold_step(sim, st: dict) -> bool:
 
 
 def _trial_loop(sim, renderer, runner, st: dict, errors: list,
-                goal: np.ndarray, target: np.ndarray, *, use_pose: bool,
+                goal: np.ndarray, target: np.ndarray, *, pose_feed: str,
+                domain: str, trial_seed: int,
                 max_steps: int, task: str, device: str) -> None:
     """Policy-step loop; mutates st/errors/goal/target in place."""
     servo_step = MAX_STEP_TICKS // 2
+    nrng = np.random.default_rng(trial_seed ^ 0x5EED) if domain == "hard" \
+        else None
     for step in range(max_steps):
         st["steps"] = step + 1
         top, wrist = _render_policy(renderer, sim.data)
+        if nrng is not None:
+            top = _perturb(top, nrng)
+            wrist = _perturb(wrist, nrng)
         state = sim.data.qpos[sim.qadr].astype(np.float32)
-        pose_vec, err = _detect_step(sim, use_pose)
+        pose_vec, err = _detect_step(sim, pose_feed, domain, nrng)
+        if pose_vec is not None and pose_vec[7] == 1.0:
+            st["hits"] += 1  # visible-bit, not err (box feed is visible
+            # but unscored; zero feed is invisible)
         if err is not None:
-            st["hits"] += 1
             errors.append(err)
         batch = build_batch(top, wrist, state, task, device, pose=pose_vec)
         action = np.asarray(
@@ -271,29 +345,37 @@ def _trial_loop(sim, renderer, runner, st: dict, errors: list,
             break
 
 
-def _trial_record(seed: int, st: dict, errors: list, use_pose: bool) -> dict:
+def _trial_record(seed: int, st: dict, errors: list, pose_feed: str,
+                  sim) -> dict:
     stage = (
         "place" if st["placed"]
         else "grasp" if st["grasped"]
         else "approach" if st["approached"]
         else "start"
     )
+    # continuous placement metric: final object XY distance to box centre
+    obj = sim.data.xpos[sim.body]
+    drop_err_mm = float(np.hypot(
+        float(obj[0]) - sim.box_xy[0], float(obj[1]) - sim.box_xy[1]
+    ) * 1000.0)
     return {
         "seed": int(seed),
         "success": bool(st["success"]),
         "stage": stage,
-        "pose_hit": bool(st["hits"] > 0) if use_pose else None,
+        "pose_hit": bool(st["hits"] > 0) if pose_feed != "off" else None,
         # per-trial MEAN (spec's headline pose error is the pooled P50/P95
         # in _summarize — final-review Minor: don't call the mean "the" error)
         "pose_err_mean_mm": float(np.mean(errors)) if errors else None,
         "pose_hits": int(st["hits"]),
-        "pose_steps": int(st["steps"]) if use_pose else 0,
+        "pose_steps": int(st["steps"]) if pose_feed != "off" else 0,
         "steps": int(st["steps"]),
+        "drop_err_mm": drop_err_mm,
     }
 
 
-def run_trial(sim, renderer, runner, *, use_pose: bool, seed: int,
-              max_steps: int, task: str, device: str) -> tuple[dict, list]:
+def run_trial(sim, renderer, runner, *, pose_feed: str, domain: str,
+              seed: int, max_steps: int, task: str,
+              device: str) -> tuple[dict, list]:
     """One trial. Returns (trial record, per-step pose errors mm)."""
     rng = np.random.default_rng(seed)
     # same sampling distribution as collect (shape/size/colour)
@@ -337,10 +419,11 @@ def run_trial(sim, renderer, runner, *, use_pose: bool, seed: int,
     errors: list[float] = []
     _trial_loop(
         sim, renderer, runner, st, errors, goal, target,
-        use_pose=use_pose, max_steps=max_steps, task=task,
+        pose_feed=pose_feed, domain=domain, trial_seed=seed,
+        max_steps=max_steps, task=task,
         device=device,
     )
-    return _trial_record(seed, st, errors, use_pose), errors
+    return _trial_record(seed, st, errors, pose_feed, sim), errors
 
 
 def _make_sim_renderer() -> tuple[_Sim, mujoco.Renderer]:
@@ -385,6 +468,15 @@ def _summarize(results: list, all_errors: list, hits_total: int,
             float(np.percentile(all_errors, 95)) if all_errors else None
         ),
         "n_pose_errors": len(all_errors),
+        # continuous placement metric: final XY distance object -> box centre
+        "drop_err_p50_mm": (
+            float(np.percentile([r["drop_err_mm"] for r in results], 50))
+            if results else None
+        ),
+        "drop_err_mean_mm": (
+            float(np.mean([r["drop_err_mm"] for r in results]))
+            if results else None
+        ),
         "seconds": round(seconds, 1),
     }
 
@@ -404,9 +496,10 @@ def _write_results(out_dir: Path, payload: dict, summary: dict,
     return out_json
 
 
-def _run_trials(sim, renderer, runner, *, mode: str, use_pose: bool,
-                trials: int, seed_base: int, max_steps: int, task: str,
-                device: str, flush=None) -> tuple[list, list, int, int]:
+def _run_trials(sim, renderer, runner, *, mode: str, pose_feed: str,
+                domain: str, trials: int, seed_base: int, max_steps: int,
+                task: str, device: str,
+                flush=None) -> tuple[list, list, int, int]:
     """Run the trial loop; returns (results, errors, hits, pose_steps).
 
     `flush(results, errors, hits, pose_steps)` (if given) is called after
@@ -419,8 +512,8 @@ def _run_trials(sim, renderer, runner, *, mode: str, use_pose: bool,
     for i in range(trials):
         rec, errs = run_trial(
             sim, renderer, runner,
-            use_pose=use_pose, seed=seed_base + i, max_steps=max_steps,
-            task=task, device=device,
+            pose_feed=pose_feed, domain=domain, seed=seed_base + i,
+            max_steps=max_steps, task=task, device=device,
         )
         rec["trial"] = i
         results.append(rec)
@@ -432,24 +525,27 @@ def _run_trials(sim, renderer, runner, *, mode: str, use_pose: bool,
         print(
             f"[{mode}] trial {i + 1}/{trials}: success={rec['success']} "
             f"stage={rec['stage']} pose_hit={rec['pose_hit']} "
-            f"steps={rec['steps']}",
+            f"drop={rec['drop_err_mm']:.0f}mm steps={rec['steps']}",
             flush=True,
         )
     return results, all_errors, hits_total, pose_steps_total
 
 
-def run_eval(runner, *, use_pose: bool, trials: int, out_dir,
+def run_eval(runner, *, pose_feed: str, domain: str, trials: int, out_dir,
              max_steps: int = 800,  # 16 s at 50 Hz (same budget as 400@25Hz)
              seed_base: int = 0, task: str = TASK,
              device: str = "cpu", gate: dict | None = None,
              ckpt_label: str | None = None) -> dict:
     """Run `trials` paired-seed rollouts; write out_dir/results.json.
 
+    pose_feed: off | correct | zero | box.  domain: clean | hard.
     results.json is re-written after EVERY trial (crash loses at most the
     trial in flight), plus once more at the end.
     """
     out_dir = Path(out_dir)
-    mode = "pose" if use_pose else "baseline"
+    mode = "baseline" if pose_feed == "off" else f"pose_{pose_feed}"
+    if domain == "hard":
+        mode = f"{mode}_hard"
     sim, renderer = _make_sim_renderer()
     t0 = time.time()
 
@@ -460,13 +556,15 @@ def run_eval(runner, *, use_pose: bool, trials: int, out_dir,
         )
         payload = {
             "mode": mode,
+            "pose_feed": pose_feed,
+            "domain": domain,
             "ckpt": ckpt_label,
             "task": task,
             "trials": len(results),  # honest on mid-run flush (== trials at end)
             "max_steps": max_steps,
             "seed_base": seed_base,
             "device": device,
-            "detection": use_pose,
+            "detection": pose_feed in ("correct", "box"),
             "gate": gate,
             "trial_results": results,
             "summary": summary,
@@ -476,7 +574,8 @@ def run_eval(runner, *, use_pose: bool, trials: int, out_dir,
 
     try:
         results, all_errors, hits_total, pose_steps_total = _run_trials(
-            sim, renderer, runner, mode=mode, use_pose=use_pose,
+            sim, renderer, runner, mode=mode, pose_feed=pose_feed,
+            domain=domain,
             trials=trials, seed_base=seed_base, max_steps=max_steps,
             task=task, device=device, flush=_flush,
         )
@@ -509,6 +608,18 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         help="baseline: omit observation.pose",
     )
     ap.set_defaults(pose=False)
+    ap.add_argument(
+        "--pose-feed", choices=["correct", "zero", "box"],
+        default="correct",
+        help="pose channel content when --pose: correct=object tag, "
+             "zero=all-zero (training drop convention, no side render), "
+             "box=drop-box tag id12 (wrong-content control)",
+    )
+    ap.add_argument(
+        "--domain", choices=["clean", "hard"], default="clean",
+        help="sensory domain: hard = contrast+brightness+noise on ALL "
+             "cameras incl. the side detection render",
+    )
     ap.add_argument("--max-steps", type=int, default=800)
     ap.add_argument(
         "--seed", type=int, default=0,
@@ -539,12 +650,17 @@ def main(argv: list[str] | None = None) -> int:
     # was evaluated. Exits 2 on mismatch (helper raises SystemExit).
     check_ckpt_pose_compat(args.ckpt, args.pose)
 
-    mode = "pose" if args.pose else "baseline"
-    print(f"loading SmolVLA from {args.ckpt} on {args.device}")
+    pose_feed = args.pose_feed if args.pose else "off"
+    mode = "baseline" if pose_feed == "off" else f"pose_{pose_feed}"
+    if args.domain == "hard":
+        mode = f"{mode}_hard"
+    print(f"loading SmolVLA from {args.ckpt} on {args.device} "
+          f"[feed={pose_feed} domain={args.domain}]")
     policy, pre, post = load_policy(args.ckpt, args.device)
     run_eval(
         PolicyRunner(policy, pre, post),
-        use_pose=args.pose,
+        pose_feed=pose_feed,
+        domain=args.domain,
         trials=args.trials,
         out_dir=args.out / mode,
         max_steps=args.max_steps,

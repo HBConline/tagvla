@@ -145,8 +145,8 @@ _WORLD_XML = f"""    <!-- POOL: one object active per episode (collect rebinds +
       <geom name="box_wall_w" type="box" size="{_it / 2} {BOX_INNER_HALF} {_wh / 2}"
             pos="{-_WALL_Y} 0 {_WALL_Z}" material="box_body_mat"
             contype="1" conaffinity="5"/>
-      <geom name="box_tag_floor" type="plane" size="{BOX_TAG_HALF} {BOX_TAG_HALF} 0.01"
-            pos="0 0 {_ft + 0.0002}" material="box_tag_mat"
+      <geom name="box_tag_floor" type="box" size="{BOX_TAG_HALF} {BOX_TAG_HALF} 0.0001"
+            pos="0 0 {_ft + 0.0003}" material="box_tag_mat"
             contype="0" conaffinity="0"/>
     </body>
 """

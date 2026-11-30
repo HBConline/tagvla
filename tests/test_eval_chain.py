@@ -117,7 +117,7 @@ def _assert_batch_pose(stub):
 def _assert_results_schema(out_dir, payload):
     """results.json schema (brief Step 1.2)."""
     results = json.loads((out_dir / "results.json").read_text(encoding="utf-8"))
-    assert results["mode"] == "pose"
+    assert results["mode"] == "pose_correct"
     assert results["summary"]["trials"] == 1
     trial = results["trial_results"][0]
     assert isinstance(trial["success"], bool)
@@ -180,7 +180,8 @@ def test_single_step_chain_stub(monkeypatch, tmp_path):
     out_dir = tmp_path / "pose"
     payload = mod.run_eval(
         stub,
-        use_pose=True,
+        pose_feed="correct",
+        domain="clean",
         trials=1,
         out_dir=out_dir,
         max_steps=3,
@@ -206,7 +207,8 @@ def test_forced_drop_visible_zero(monkeypatch, tmp_path):
     out_dir = tmp_path / "pose"
     mod.run_eval(  # no exception == chain survives the drop
         stub,
-        use_pose=True,
+        pose_feed="correct",
+        domain="clean",
         trials=1,
         out_dir=out_dir,
         max_steps=2,

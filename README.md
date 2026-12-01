@@ -3,7 +3,7 @@
 **基于 SmolVLA 的 AprilTag 位姿 token 注入机械臂抓取系统**
 
 [![CI](https://github.com/HBConline/tagvla/actions/workflows/ci.yml/badge.svg)](https://github.com/HBConline/tagvla/actions/workflows/ci.yml)
-[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/)
+[![Python 3.12+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 面向 SO-101 机械臂的 pick-and-place 抓取放置系统。核心目标：**真机 sim2real 零数据采集**——

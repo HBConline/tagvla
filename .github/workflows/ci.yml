@@ -46,4 +46,7 @@ jobs:
         run: python -m compileall -q scripts tests lerobot_patches
 
       - name: Unit tests
-        run: xvfb-run -a python -m pytest tests/ -q
+        # os._exit skips mujoco/GLFW teardown (segfaults on xvfb exit)
+        run: >-
+          xvfb-run -a python -c
+          "import os, pytest; os._exit(int(pytest.main(['tests/', '-q'])))"

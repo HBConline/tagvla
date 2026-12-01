@@ -37,8 +37,13 @@ jobs:
               print("patched", rel)
           PY
 
+      - name: Install GL runtime for MuJoCo rendering
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends             libgl1 libosmesa6 libglfw3 libxrandr2 libxi6 libxcursor1             libxinerama1 xvfb
+
       - name: Syntax check
         run: python -m compileall -q scripts tests lerobot_patches
 
       - name: Unit tests
-        run: python -m pytest tests/ -q
+        run: xvfb-run -a python -m pytest tests/ -q

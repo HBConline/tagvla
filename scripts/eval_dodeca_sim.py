@@ -498,7 +498,9 @@ def _write_results(out_dir: Path, payload: dict, summary: dict,
 
 def _run_trials(sim, renderer, runner, *, mode: str, pose_feed: str,
                 domain: str, trials: int, seed_base: int, max_steps: int,
-                task: str, device: str,
+                task: str, device: str, start: int = 0,
+                results0: list | None = None, errors0: list | None = None,
+                hits0: int = 0, pose_steps0: int = 0,
                 flush=None) -> tuple[list, list, int, int]:
     """Run the trial loop; returns (results, errors, hits, pose_steps).
 
@@ -506,10 +508,11 @@ def _run_trials(sim, renderer, runner, *, mode: str, pose_feed: str,
     EVERY trial so a mid-run crash keeps completed work on disk
     (final-review Minor: results were only written after all trials).
     """
-    results: list[dict] = []
-    all_errors: list[float] = []
-    hits_total = pose_steps_total = 0
-    for i in range(trials):
+    results: list[dict] = list(results0 or [])
+    all_errors: list[float] = list(errors0 or [])
+    hits_total = hits0
+    pose_steps_total = pose_steps0
+    for i in range(start, trials):
         rec, errs = run_trial(
             sim, renderer, runner,
             pose_feed=pose_feed, domain=domain, seed=seed_base + i,
@@ -535,7 +538,7 @@ def run_eval(runner, *, pose_feed: str, domain: str, trials: int, out_dir,
              max_steps: int = 800,  # 16 s at 50 Hz (same budget as 400@25Hz)
              seed_base: int = 0, task: str = TASK,
              device: str = "cpu", gate: dict | None = None,
-             ckpt_label: str | None = None) -> dict:
+             ckpt_label: str | None = None, resume: bool = False) -> dict:
     """Run `trials` paired-seed rollouts; write out_dir/results.json.
 
     pose_feed: off | correct | zero | box.  domain: clean | hard.
@@ -546,6 +549,20 @@ def run_eval(runner, *, pose_feed: str, domain: str, trials: int, out_dir,
     mode = "baseline" if pose_feed == "off" else f"pose_{pose_feed}"
     if domain == "hard":
         mode = f"{mode}_hard"
+    start, results0, errors0, hits0, pose_steps0 = 0, [], [], 0, 0
+    if resume:
+        rj = out_dir / "results.json"
+        if rj.is_file():
+            prev = json.loads(rj.read_text(encoding="utf-8"))
+            results0 = prev["trial_results"]
+            # per-step errors are not persisted; only trial-level stats are.
+            # zero/box feeds never score errors anyway; correct-feed resumes
+            # report p50/p95 over the resumed portion only.
+            errors0 = []
+            hits0 = sum(r["pose_hits"] for r in results0)
+            pose_steps0 = sum(r["pose_steps"] for r in results0)
+            start = len(results0)
+            print(f"resume: {start}/{trials} trials already on disk", flush=True)
     sim, renderer = _make_sim_renderer()
     t0 = time.time()
 
@@ -577,7 +594,9 @@ def run_eval(runner, *, pose_feed: str, domain: str, trials: int, out_dir,
             sim, renderer, runner, mode=mode, pose_feed=pose_feed,
             domain=domain,
             trials=trials, seed_base=seed_base, max_steps=max_steps,
-            task=task, device=device, flush=_flush,
+            task=task, device=device, start=start, results0=results0,
+            errors0=errors0, hits0=hits0, pose_steps0=pose_steps0,
+            flush=_flush,
         )
     finally:
         renderer.close()
@@ -630,6 +649,8 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     )
     ap.add_argument("--task", default=TASK)
     ap.add_argument("--out", type=Path, default=OUT_ROOT)
+    ap.add_argument("--resume", action="store_true",
+                    help="continue from existing results.json in out_dir/mode")
     return ap.parse_args(argv)
 
 
@@ -669,6 +690,7 @@ def main(argv: list[str] | None = None) -> int:
         device=args.device,
         gate=gate,
         ckpt_label=args.ckpt,
+        resume=args.resume,
     )
     return 0
 

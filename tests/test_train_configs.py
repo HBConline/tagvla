@@ -54,6 +54,8 @@ def resolve_policy_config(yaml_path: Path) -> PreTrainedConfig:
     the `policy` block into CLI-style overrides; `PreTrainedConfig.from_pretrained`
     then merges them over the base checkpoint's config.json.
     """
+    if not (ROOT / "checkpoints" / "smolvla_base").is_dir():
+        pytest.skip("checkpoints/smolvla_base not present (CI has no weights)")
     cleaned = extract_path_fields_from_config(str(yaml_path), ["policy", "reward_model"])
     overrides = get_yaml_overrides("policy")
     return PreTrainedConfig.from_pretrained(get_path_arg("policy"), cli_overrides=overrides)

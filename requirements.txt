@@ -7,3 +7,5 @@ scipy
 numpy
 pyyaml
 pytest
+pupil_apriltags
+feetech-servo-sdk

@@ -18,6 +18,7 @@ from pathlib import Path
 
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 
+import pytest
 import torch
 
 from lerobot.configs import FeatureType, PolicyFeature
@@ -81,7 +82,8 @@ def _install_spy(module, method_name: str, sink: dict) -> None:
 
 def test_forward_with_and_without_pose():
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    assert CKPT.is_dir(), f"missing local checkpoint {CKPT}"
+    if not CKPT.is_dir():
+        pytest.skip(f"missing local checkpoint {CKPT} (CI has no weights)")
 
     cfg = SmolVLAConfig.from_pretrained(str(CKPT))
     cfg.device = device

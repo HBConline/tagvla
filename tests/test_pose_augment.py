@@ -13,8 +13,8 @@ import yaml
 from scripts.pose_augment import augment_pose
 
 ROOT = Path(__file__).resolve().parents[1]
-BASELINE_YAML = ROOT / "dodeca_sim_baseline.yaml"
-POSE_YAML = ROOT / "dodeca_sim_pose.yaml"
+BASELINE_YAML = ROOT / "configs" / "dodeca_sim_baseline.yaml"
+POSE_YAML = ROOT / "configs" / "dodeca_sim_pose.yaml"
 
 CLEAN_XYZ = torch.tensor([0.15, -0.05, 0.02])  # a plausible desktop pose in metres
 BATCH = 4096

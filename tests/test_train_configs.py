@@ -19,8 +19,8 @@ from lerobot.configs.parser import extract_path_fields_from_config, get_path_arg
 from lerobot.configs.policies import PreTrainedConfig
 
 ROOT = Path(__file__).resolve().parents[1]
-BASELINE_YAML = ROOT / "dodeca_sim_baseline.yaml"
-POSE_YAML = ROOT / "dodeca_sim_pose.yaml"
+BASELINE_YAML = ROOT / "configs" / "dodeca_sim_baseline.yaml"
+POSE_YAML = ROOT / "configs" / "dodeca_sim_pose.yaml"
 POSE_SMOKE_RUN = ROOT / "outputs" / "train" / "dodeca_sim_smoke_pose"
 
 # Brief Step 1: everything except dataset.repo_id / output_dir / the pose switch must be equal.

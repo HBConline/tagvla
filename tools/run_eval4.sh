@@ -1,5 +1,5 @@
 #!/bin/bash
-cd /d/sim2sim-soarm101
+cd "$(dirname "$0")/.."
 export PYTHONUTF8=1
 PY=.venv/Scripts/python
 BASE=D:/tagvla_ckpts/baseline/pretrained_model

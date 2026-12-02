@@ -154,12 +154,26 @@ under controlled degradation---complementary to, and cheaper than, retraining
 with randomization.
 
 \subsection{AprilTag in manipulation}
-Classical tag-based servoing~\cite{marchand2016visual} uses detection-to-IK
+Classical tag-based servoing~\cite{chaumette2016visual} uses detection-to-IK
 scripts without learning. \tagvla{} keeps the detector but moves the fusion
 into a learned policy, so the system retains VLA generality (language
 instructions, multi-modal context) while inheriting tag-grade metric accuracy.
 
 % ============================================================
+\subsection{Research gap}
+\label{sec:gap}
+
+Existing VLA systems consume pixels and language but not metric geometry;
+existing metric-conditioning work grounds language in learned keypoints or
+scripted servoing but not inside a VLA; existing sim-to-real work narrows the
+visual gap by randomization or alignment rather than by adding an orthogonal
+measurement channel. Within this landscape---and bounded by the literature
+search recorded in the repository---we did not find a prior system that (i)
+injects classical tag-based metric pose as first-class tokens into a VLA
+prefix, (ii) evaluates that injection with counterfactual pose controls, and
+(iii) quantifies its buffering effect under controlled sensory degradation.
+The present paper addresses exactly that intersection.
+
 \section{Method}
 \label{sec:method}
 
@@ -564,6 +578,38 @@ sensory domain degradation ($-16\pp \to -7\pp$) while leaving clean-domain
 performance untouched. The released training stack, scripted data pipeline,
 and CI-verified codebase make the recipe reproducible and ready for
 zero-real-data hardware validation.
+
+\section*{Declarations}
+
+\paragraph{Ethics statement}
+This work involves only simulated robots and publicly released simulation
+environments; no human subjects, personal data, or animal experiments are
+involved, and no institutional ethics approval was required.
+
+\paragraph{Funding}
+This research received no external funding.
+
+\paragraph{Declaration of competing interest}
+The author declares no competing interests.
+
+\paragraph{Author contributions}
+Bichen Hong: conceptualization, methodology, software, investigation, formal
+analysis, data curation, writing---original draft, visualization. The author
+is the sole accountable author and approved the submitted version.
+
+\paragraph{Data availability}
+The scripted data generator, trained configurations, per-trial evaluation
+records underlying every number in this paper, and the patched training
+stack are released at \href{https://github.com/HBConline/tagvla}{github.com/HBConline/tagvla}
+under the MIT license; see the Reproducibility statement for regeneration
+steps.
+
+\paragraph{AI usage disclosure}
+Large-language-model assistants were used during drafting and software
+development for text suggestion, code generation, and literature-search
+support. All technical claims, numerical results, citations, and the final
+manuscript were reviewed and verified by the author; the author takes full
+accountability for the content.
 
 \section*{Reproducibility}
 

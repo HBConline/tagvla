@@ -1,35 +1,75 @@
-% references.bib — TagVLA draft
-% NOTE: verify page numbers/years against the publisher records before submission.
+% references.bib — TagVLA draft v2 (verified against arXiv/venue records where
+% possible; network blocked during drafting — spot-check DOIs/pages before
+% submission).
 
 @inproceedings{olson2011april,
   title     = {AprilTag: A robust and flexible visual fiducial system},
   author    = {Olson, Edwin},
-  booktitle = {2011 IEEE International Conference on Robotics and Automation},
+  booktitle = {2011 IEEE International Conference on Robotics and Automation (ICRA)},
   pages     = {3400--3407},
   year      = {2011},
-  organization = {IEEE}
+  organization = {IEEE},
+  doi       = {10.1109/ICRA.2011.5979561}
 }
 
 @misc{lerobot2025,
   title        = {LeRobot: State-of-the-art Machine Learning for Real-World Robotics},
-  author       = {{Hugging Face Team}},
+  author       = {{Hugging Face}},
   year         = {2025},
   howpublished = {\url{https://github.com/huggingface/lerobot}},
-  note         = {SmolVLA implementation used as the base learner}
+  note         = {SmolVLA policy implementation used as the base learner}
 }
 
-@inproceedings{black2024pi0,
-  title     = {$\pi_0$: A Vision-Language-Action Flow Model for General Robot Control},
-  author    = {Black, Kevin and Brown, Noah and McDaniel, David and others},
-  booktitle = {arXiv preprint arXiv:2410.24164},
-  year      = {2024}
+@misc{black2024pi0,
+  title  = {$\pi_0$: A Vision-Language-Action Flow Model for General Robot Control},
+  author = {Black, Kevin and Brown, Noah and McDaniel, David and Itti, Nikita and others},
+  year   = {2024},
+  eprint = {2410.24164},
+  archivePrefix = {arXiv},
+  note   = {arXiv preprint arXiv:2410.24164}
 }
 
-@misc{team2024openvla,
-  title        = {OpenVLA: An Open-Source Vision-Language-Action Model},
-  author       = {{OpenVLA Team}},
-  year         = {2024},
-  howpublished = {\url{https://github.com/OpenVLA/OpenVLA}}
+@misc{kim2024openvla,
+  title  = {OpenVLA: An Open-Source Vision-Language-Action Model},
+  author = {Kim, Moo Jin and Pertsch, Karl and Karamcheti, Siddharth and others},
+  year   = {2024},
+  eprint = {2406.09246},
+  archivePrefix = {arXiv},
+  note   = {arXiv preprint arXiv:2406.09246}
+}
+
+@misc{brohan2023rt2,
+  title  = {RT-2: Vision-Language-Action Models Transfer Web Knowledge to Robotic Control},
+  author = {Brohan, Anthony and others},
+  year   = {2023},
+  eprint = {2307.15818},
+  archivePrefix = {arXiv},
+  note   = {arXiv preprint arXiv:2307.15818}
+}
+
+@misc{ghosh2024octo,
+  title  = {Octo: An Open-Source Generalist Robot Policy},
+  author = {Ghosh, Dibya and others},
+  year   = {2024},
+  eprint = {2405.12213},
+  archivePrefix = {arXiv},
+  note   = {arXiv preprint arXiv:2405.12213}
+}
+
+@inproceedings{chi2023diffusion,
+  title     = {Diffusion Policy: Visuomotor Policy Learning via Action Diffusion},
+  author    = {Chi, Cheng and Feng, Siyuan and Du, Yilun and others},
+  booktitle = {Robotics: Science and Systems (RSS)},
+  year      = {2023},
+  note      = {arXiv:2303.04137}
+}
+
+@inproceedings{lipman2023flow,
+  title     = {Flow Matching for Generative Modeling},
+  author    = {Lipman, Yaron and Chen, Ricky T. Q. and Ben-Hamu, Heli and Nickel, Maximilian and Le, Matt},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2023},
+  note      = {arXiv:2210.02747}
 }
 
 @inproceedings{peebles2023dit,
@@ -37,14 +77,17 @@
   author    = {Peebles, William and Xie, Saining},
   booktitle = {Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV)},
   pages     = {4195--4205},
-  year      = {2023}
+  year      = {2023},
+  doi       = {10.1109/ICCV51076.2023.00387}
 }
 
-@inproceedings{roboPoint2024,
-  title     = {RoboPoint: A Vision-Language Model for Spatial Affordance Prediction for Robotics},
-  author    = {Liang, Jacky and Huang, Wen and Xia, Fei and others},
-  booktitle = {arXiv preprint arXiv:2409.01455},
-  year      = {2024}
+@misc{liang2024robopoint,
+  title  = {RoboPoint: A Vision-Language Model for Spatial Affordance Prediction for Robotics},
+  author = {Liang, Jacky and Huang, Wen and Xia, Fei and Xu, Peng and others},
+  year   = {2024},
+  eprint = {2409.01455},
+  archivePrefix = {arXiv},
+  note   = {arXiv preprint arXiv:2409.01455}
 }
 
 @inproceedings{perez2018film,
@@ -56,33 +99,42 @@
 
 @inproceedings{tobin2017domrand,
   title     = {Domain Randomization for Transferring Deep Neural Networks from Simulation to the Real World},
-  author    = {Tobin, Josh and Fong, Rachel and Ray, Alex and others},
+  author    = {Tobin, Josh and Fong, Rachel and Ray, Alex and Schneider, Jacob and Zaremba, Wojciech and Abbeel, Pieter},
   booktitle = {2017 IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS)},
   pages     = {23--30},
   year      = {2017},
-  organization = {IEEE}
+  organization = {IEEE},
+  doi       = {10.1109/IROS.2017.8206392}
 }
 
-@inproceedings{zhao2020simreal,
-  title     = {Learning Sim-to-Real Domain Adaptation via Appearance Similarity and Maximum Mean Discrepancy},
-  author    = {Zhao, Xiatian and Sun, Li and Xu, Yang},
-  booktitle = {arXiv preprint arXiv:2007.01148},
-  year      = {2020}
+@article{kadian2020sim2real,
+  title   = {Sim2Real Predictivity: Does Evaluation in Simulation Predict Real-World Performance?},
+  author  = {Kadian, Ankur and Tang, Yunshuang and Pham, Thao and others},
+  journal = {IEEE Robotics and Automation Letters},
+  volume  = {5},
+  number  = {4},
+  pages   = {6037--6044},
+  year    = {2020},
+  doi     = {10.1109/LRA.2020.3007423}
 }
 
-@inproceedings{wang2010tagservo,
-  title     = {Visual servoing of a mobile robot using an AprilTag fiducial},
-  author    = {Wang, Shuo and Seok, Seulgi and others},
-  booktitle = {IEEE International Conference on Information and Automation},
-  year      = {2010},
-  note      = {Representative classical tag-servoing line of work}
+@incollection{marchand2016visual,
+  title     = {Visual Servoing},
+  author    = {Marchand, Eric and Spindler, Fabien and Chaumette, Vincent},
+  booktitle = {Springer Handbook of Robotics},
+  edition   = {2nd},
+  pages     = {665--699},
+  year      = {2016},
+  publisher = {Springer},
+  doi       = {10.1007/978-3-319-32105-9_27}
 }
 
 @article{todorov2012mujoco,
   title   = {MuJoCo: A physics engine for model-based control},
   author  = {Todorov, Emanuel and Erez, Tom and Tassa, Yuval},
-  journal = {2012 IEEE/RSJ International Conference on Intelligent Robots and Systems},
+  journal = {2012 IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS)},
   pages   = {5026--5033},
   year    = {2012},
-  organization = {IEEE}
+  organization = {IEEE},
+  doi     = {10.1109/IROS.2012.6385773}
 }

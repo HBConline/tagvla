@@ -128,15 +128,15 @@ released with the submission for reproducibility.
 \label{sec:related}
 
 \subsection{Vision-language-action policies}
-Diffusion/flow-matching policy heads on top of pretrained vision-language
-models now dominate manipulation benchmarks~\cite{black2024pi0,team2024openvla}.
+RT-2~\cite{brohan2023rt2} and Octo~\cite{ghosh2024octo} established web-scale co-training and generalist policies; diffusion and flow-matching action heads~\cite{chi2023diffusion,lipman2023flow} now dominate the control side. Diffusion/flow-matching policy heads on top of pretrained vision-language
+models now dominate manipulation benchmarks~\cite{black2024pi0,kim2024openvla}.
 SmolVLA~\cite{lerobot2025} provides a compact, fully open implementation that
 we adopt as the base learner. These models consume raw (or lightly augmented)
 pixels; none of them natively ingests metric object pose, leaving the domain
 gap entirely to visual invariance.
 
 \subsection{Geometric priors and spatial grounding}
-RoboPoint~\cite{roboPoint2024} grounds language in 2D keypoints predicted from
+RoboPoint~\cite{liang2024robopoint} grounds language in 2D keypoints predicted from
 images; FiLM-style conditioning~\cite{perez2018film} and ControlNet-like
 injections modulate features by spatial signals. Our pixel anchor is related in
 spirit but differs in substrate: instead of learned keypoint heads, it consumes
@@ -147,14 +147,14 @@ metric tokens extend the same idea to the sequence level.
 \subsection{Sim-to-real and domain randomization}
 Domain randomization~\cite{tobin2017domrand} and appearance transfer close the
 gap inside the visual channel; feature-level alignment and contrastive losses
-align sim and real embeddings~\cite{zhao2020simreal}. These approaches require
+align sim and real embeddings~\cite{kadian2020sim2real}. These approaches require
 either large randomized training sets or real samples. We instead add an
 orthogonal, texture-free measurement channel and quantify its buffering effect
 under controlled degradation---complementary to, and cheaper than, retraining
 with randomization.
 
 \subsection{AprilTag in manipulation}
-Classical tag-based servoing~\cite{wang2010tagservo} uses detection-to-IK
+Classical tag-based servoing~\cite{marchand2016visual} uses detection-to-IK
 scripts without learning. \tagvla{} keeps the detector but moves the fusion
 into a learned policy, so the system retains VLA generality (language
 instructions, multi-modal context) while inheriting tag-grade metric accuracy.

@@ -1,0 +1,397 @@
+% !TEX program = pdflatex
+% TagVLA — first draft (route B: metric buffering under sensory degradation)
+% Target: Engineering Applications of Artificial Intelligence (Elsevier)
+% Compile: pdflatex -> bibtex -> pdflatex x2  (or Overleaf)
+\documentclass[review,12pt]{elsarticle}
+
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{siunitx}
+\usepackage{xcolor}
+\usepackage[svgnames]{xcolor}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=NavyBlue,citecolor=NavyBlue,urlcolor=NavyBlue}
+
+\newcommand{\tagvla}{TagVLA}
+\newcommand{\pp}{\,pp}
+
+\journal{Engineering Applications of Artificial Intelligence}
+
+\begin{document}
+
+\begin{frontmatter}
+
+\title{Metric Token Injection for Robust Visual-Language-Action Policies:
+Bounding Sensory-Degradation Loss in Sim-to-Real Pick-and-Place with AprilTag Priors}
+
+\author[a]{Bichen Hong}
+\affiliation[a]{organization={School of Computer Science, Minzu University of China},
+city={Yinchuan},
+country={China}}
+
+\begin{abstract}
+Vision-based visuo-motor policies suffer large success-rate drops when transferred
+from simulation to real hardware because rendered observations differ from camera
+feed in lighting, texture, and noise---a sensory domain gap that is hard to close
+with visual data alone. We present \tagvla{}, a metric-injection architecture that
+augments the open-source SmolVLA vision-language-action model with geometric
+priors from a single AprilTag: the detected 10-DoF object pose is encoded into
+three dedicated tokens (position, rotation, visibility) that join visual and
+language tokens in the VLM input prefix, while a Gaussian--Fourier pixel anchor
+writes the pixel coordinates directly into the visual patch stream, an adaLN-zero
+modulator conditions the action expert layer-wise, and a visibility hard-gate
+enables safe degradation when the tag is lost. Training uses 1,000 scripted
+simulation demonstrations (50\,Hz, 430,216 frames, dual-camera, 10-D pose labels)
+with read-side pose augmentation---no teleoperated real-world data. In closed-loop
+evaluation with paired seeds (50 trials $\times$ 2 rounds), the clean-domain gap
+between the metric-injected policy (63.0\%) and a pure-vision baseline (62.0\%)
+is negligible; under a controlled sensory degradation applied to all cameras
+(contrast $\times 0.75$, brightness $\times 0.55$, Gaussian noise $\sigma=15$),
+the baseline drops $-16\pp$ (62.0\%$\to$46.0\%) whereas \tagvla{} drops only
+$-7\pp$ (63.0\%$\to$56.0\%). A two-factor counterfactual matrix (pose ablation
+$\times$ sensory degradation) shows the gain is causal: feeding wrong-content
+poses (52.0\%) or zeroed poses (50.0\%) removes the benefit, and under
+degradation a zero-pose control collapses to 36.0\%. The metric channel thus
+halves the cost of sensory domain shift, providing an evidence-backed pathway
+toward zero-real-data sim-to-real deployment.
+\end{abstract}
+
+\begin{highlights}
+\item Metric token injection: AprilTag pose encoded as position/rotation/visibility tokens in the VLM prefix
+\item Pixel anchor and adaLN-zero deliver geometric priors to the vision and action layers
+\item Two-factor counterfactual matrix proves causal use of pose content, not visibility alone
+\item Sensory-degradation loss cut from $-16\pp$ (pure vision) to $-7\pp$ with metric channel
+\item 1,000 scripted simulation demonstrations; zero teleoperated real-world data
+\end{highlights}
+
+\begin{keyword}
+visual-language-action model \sep sim-to-real \sep AprilTag \sep
+metric conditioning \sep domain gap \sep robotic grasping
+\end{keyword}
+
+\end{frontmatter}
+
+% ============================================================
+\section{Introduction}
+\label{sec:intro}
+
+Learning-based visuo-motor policies trained in simulation promise cheap scaling
+for robotic manipulation, yet their deployment on physical hardware is routinely
+blocked by the observation domain gap: simulation renders and camera frames
+disagree in lighting, texture, sensor noise, and calibration. Purely visual
+policies absorb this gap during training and pay for it at deployment, with
+reported success-rate losses often in the tens of percentage points.
+
+An appealing alternative is to inject \emph{domain-invariant} geometric
+measurements into the policy. AprilTag detection~\cite{olson2011april} recovers
+metric object pose from a single camera with millimeter-level repeatability in
+controlled lighting, and its output distribution is nearly independent of the
+visual texture domain that cripples learned features. The question this paper
+answers is: \emph{how much of the sensory domain gap can a metric channel
+absorb, and does the policy actually use the metric content?}
+
+We answer it with three contributions:
+
+\begin{enumerate}
+\item \textbf{Architecture.} \tagvla{} extends the open-source SmolVLA
+VLA~\cite{lerobot2025} with four mechanisms: (i) the 10-DoF AprilTag pose
+$(x,y,z,q_w,q_x,q_y,q_z,\mathrm{visible},u,v)$ is split into three dedicated
+tokens (position, rotation, visibility) that join the VLM input prefix;
+(ii) a Gaussian--Fourier pixel anchor writes $(u,v)$ directly into the visual
+patch stream; (iii) an adaLN-zero modulator~\cite{peebles2023dit} conditions
+the action expert layer-wise with zero initialization; (iv) a visibility
+hard-gate multiplies the metric pathway by the binary detection flag so a lost
+tag degrades safely. Read-side pose augmentation (Gaussian $\sigma=5$\,mm on
+translation, 25\% whole-vector dropout) regularizes the channel.
+\item \textbf{Evidence protocol.} We design a two-factor counterfactual
+matrix---pose feed $\in$ \{correct, zeroed, wrong-content\} $\times$ sensory
+domain $\in$ \{clean, degraded\}---with paired-seed closed-loop evaluation,
+turning ``the model uses the tag'' from a claim into a causal contrast.
+\item \textbf{Results.} On 1,000 scripted simulation demonstrations the
+metric-injected policy reaches 63.0\% versus 62.0\% for a pure-vision baseline
+in the clean domain, and 56.0\% versus 46.0\% under global sensory degradation:
+the metric channel bounds the degradation loss to $-7\pp$ instead of
+$-16\pp$. Wrong-content and zeroed controls remove the gain, establishing
+that the benefit comes from pose content rather than an auxiliary input
+regularizer.
+\end{enumerate}
+
+All code, the patched training stack, and continuous-integration tests are
+released with the submission for reproducibility.
+
+% ============================================================
+\section{Related Work}
+\label{sec:related}
+
+\subsection{Vision-language-action policies}
+Diffusion/flow-matching policy heads on top of pretrained vision-language
+models now dominate manipulation benchmarks~\cite{black2024pi0,team2024openvla}.
+SmolVLA~\cite{lerobot2025} provides a compact, fully open implementation that
+we adopt as the base learner. These models consume raw (or lightly augmented)
+pixels; none of them natively ingests metric object pose, leaving the domain
+gap entirely to visual invariance.
+
+\subsection{Geometric priors and spatial grounding}
+RoboPoint~\cite{roboPoint2024} grounds language in 2D keypoints predicted from
+images; FiLM-style conditioning~\cite{perez2018film} and ControlNet-like
+injections modulate features by spatial signals. Our pixel anchor is related in
+spirit but differs in substrate: instead of learned keypoint heads, it consumes
+a classical AprilTag PnP solution---a measurement, not a prediction---and writes
+it into the patch stream with a fixed Gaussian--Fourier embedding. The three
+metric tokens extend the same idea to the sequence level.
+
+\subsection{Sim-to-real and domain randomization}
+Domain randomization~\cite{tobin2017domrand} and appearance transfer close the
+gap inside the visual channel; feature-level alignment and contrastive losses
+align sim and real embeddings~\cite{zhao2020simreal}. These approaches require
+either large randomized training sets or real samples. We instead add an
+orthogonal, texture-free measurement channel and quantify its buffering effect
+under controlled degradation---complementary to, and cheaper than, retraining
+with randomization.
+
+\subsection{AprilTag in manipulation}
+Classical tag-based servoing~\cite{wang2010tagservo} uses detection-to-IK
+scripts without learning. \tagvla{} keeps the detector but moves the fusion
+into a learned policy, so the system retains VLA generality (language
+instructions, multi-modal context) while inheriting tag-grade metric accuracy.
+
+% ============================================================
+\section{Method}
+\label{sec:method}
+
+\subsection{Problem formulation}
+\label{sec:problem}
+
+At each control step the policy observes dual camera frames
+$I^{\mathrm{top}}, I^{\mathrm{wrist}}$, joint state $s_t \in \mathbb{R}^6$,
+a language instruction $\ell$, and---when available---the tag pose
+\begin{equation}
+p_t = (x,y,z,\, q_w,q_x,q_y,q_z,\, \nu,\, u, v) \in \mathbb{R}^{10},
+\label{eq:pose10}
+\end{equation}
+where $(x,y,z,\mathbf{q})$ is the tag frame in the world frame, $\nu\in\{0,1\}$
+is the detection flag, and $(u,v)$ is the tag projected into the policy camera
+frame (normalized). The policy outputs a chunk of six joint targets
+$a_{t:t+H}$. The goal is pick-and-place: grasp the instructed object and hold
+it inside a drop box for 2\,s.
+
+\subsection{Three metric tokens in the VLM prefix}
+\label{sec:tokens}
+
+The VLM consumes a token sequence
+$[\,\mathrm{vis\ patches}\,;\ \mathrm{language}\,;\ \mathrm{state}\,;\ a\,]$.
+\tagvla{} appends three vectors of hidden width $H$:
+\begin{align}
+z_{\mathrm{pos}} &= \mathrm{MLP}_{\mathrm{pos}}(x,y,z), \\
+z_{\mathrm{rot}} &= \mathrm{MLP}_{\mathrm{rot}}(q_w,q_x,q_y,q_z), \\
+z_{\mathrm{vis}} &= E_{\mathrm{vis}}(\nu),
+\end{align}
+yielding the prefix
+$[\,\mathrm{vis}\,;\ \mathrm{lang}\,;\ \mathrm{state}\,;\ z_{\mathrm{pos}}\,;\ z_{\mathrm{rot}}\,;\ z_{\mathrm{vis}}\,]$.
+Every self-attention layer can therefore attend from visual and language
+content to metric content, and vice versa.
+
+\subsection{Pixel anchor}
+\label{sec:anchor}
+
+The $(u,v)$ pair is mapped to an 18-dimensional Fourier feature
+$\phi(u,v)\in\mathbb{R}^{18}$ and projected to $H$ dimensions, then added to
+the visual patch embedding at the Gaussian-weighted location
+$\mathcal{N}((u,v);\sigma{=}0.12)$---a soft spotlight that tells the vision
+stream \emph{where} the measurement came from. Patches far from the anchor
+receive a weight $\approx 0$; the anchor is re-centered every step as the
+object moves.
+
+\subsection{adaLN-zero action-expert modulation}
+\label{sec:adaln}
+
+Following DiT~\cite{peebles2023dit}, each transformer block of the action
+expert receives a modulation vector from the metric tokens:
+\begin{equation}
+(\gamma_l,\beta_l,\alpha_l) = W_l\,[z_{\mathrm{pos}};z_{\mathrm{rot}};z_{\mathrm{vis}}],
+\qquad
+\mathrm{Expert}_l \leftarrow (1+\gamma_l)\odot h_l + \beta_l,
+\end{equation}
+with $\alpha_l$ applied at the block output. $W_l$ is zero-initialized, so at
+the start of training the expert is exactly the pretrained SmolVLA expert and
+learns to use metric conditioning only as far as it helps.
+
+\subsection{Visibility hard-gate}
+\label{sec:gate}
+
+The metric pathway is multiplied by $\nu$: when the detector reports no tag,
+$z_{\mathrm{pos}},z_{\mathrm{rot}}$ are zeroed and $z_{\mathrm{vis}}$ carries
+the ``absent'' embedding, matching the training-time dropout convention. The
+model therefore has an explicit, testable off-switch for the measurement
+channel---the basis of the zero-pose control in Section~\ref{sec:protocol}.
+
+\subsection{Training data and augmentation}
+\label{sec:data}
+
+A scripted MuJoCo pipeline~\cite{todorov2012mujoco} generates 1,000
+demonstrations (50\,Hz, 430,216 frames) with randomized object shape, size,
+color, pose, and box placement, and language instructions templated over
+color$\times$shape. Every frame carries dual-camera RGB, the 6-D joint state,
+the 10-D pose of Eq.~\eqref{eq:pose10} (from ground truth, identical at
+train and eval time up to detector noise), and the instruction. On the read
+path we apply translation noise $\mathcal{N}(0,5^2)$\,mm and whole-vector
+dropout with probability 0.25, which trains the gate to operate in the
+absence of a tag. A normalization fix (identity transform on zero-variance
+dimensions) prevents the visibility gate from amplifying numerical noise into
+NaNs.
+
+% ============================================================
+\section{Experimental Setup}
+\label{sec:setup}
+
+\subsection{Base learner and training}
+We fine-tune SmolVLA (500M-parameter VLM + flow-matching action
+head)~\cite{black2024pi0,lerobot2025} for 15,000 steps, batch size 8, on a
+single RTX~4060Ti. The baseline uses the identical schedule with the pose
+key removed. Both models are trained from the same public initialization.
+
+\subsection{Closed-loop evaluation protocol}
+\label{sec:protocol}
+
+Trials use paired random seeds (same object poses, box placements, and
+instructions across conditions): 50 trials per round, two rounds per cell for
+the anchors. Each trial runs at a 50\,Hz policy tick with an 800-step budget.
+\textbf{Success} requires the object to rest inside the box (Chebyshev
+distance $<2.5$\,cm, height gate) for 50 consecutive steps (2\,s). We also
+report the \emph{reach-place} rate (stage $\ge$ place) and the final
+placement error (object-to-box-centre XY distance).
+
+\subsection{Two-factor counterfactual matrix}
+\label{sec:matrix}
+
+Factor 1, \emph{pose feed}: \textbf{correct} (detector output), \textbf{zero}
+(all-zero vector, $\nu{=}0$---the training dropout convention), \textbf{wrong}
+(synthetic ground-truth pose of the \emph{drop-box} tag, $\nu{=}1$: always
+available, spatially plausible, content false). Factor 2, \emph{sensory
+domain}: \textbf{clean}, or \textbf{degraded}---contrast $\times 0.75$,
+brightness $\times 0.55$, additive Gaussian noise $\sigma{=}15$ applied to
+\emph{all} camera frames including the detection render, so the tag channel
+degrades honestly with vision. Table~\ref{tab:matrix} lists the seven cells;
+the two clean anchors use 100 trials each.
+
+\begin{table}[t]
+\centering
+\caption{Two-factor counterfactual matrix. Success = in-box hold for 2\,s,
+paired seeds. Drop p50 = final placement error median.}
+\label{tab:matrix}
+\begin{tabular}{llccccc}
+\toprule
+Cell & Pose feed & Domain & Success & Reach-place & Drop p50 & Tag hit \\
+\midrule
+Anchor & baseline & clean & 62.0\% & 81\% & --- & --- \\
+Anchor & correct & clean & 63.0\% & 82\% & --- & 50\% \\
+E1 & zero & clean & 50.0\% & 78\% & 28\,mm & --- \\
+E2 & wrong & clean & 52.0\% & 72\% & 29\,mm & 100\% \\
+E3 & baseline & degraded & 46.0\% & 50\% & 35\,mm & --- \\
+E4 & correct & degraded & \textbf{56.0\%} & 74\% & \textbf{27\,mm} & 44\% \\
+E5 & zero & degraded & 36.0\% & 46\% & 38\,mm & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Implementation notes}
+Detection uses AprilTag36h11 with PnP on the black-border square; camera
+intrinsics are calibrated per physical camera (reprojection RMS 0.21\,px
+overhead, 0.65\,px wrist) for the hardware appendix. All experiments ship
+with a continuous-integration pipeline (patched training stack + 34 unit
+tests) so every number in this paper is regenerable from the released
+repository.
+
+% ============================================================
+\section{Results}
+\label{sec:results}
+
+\subsection{Clean domain: parity, not regression}
+The metric-injected policy matches the pure-vision baseline in the clean
+domain (63.0\% vs.\ 62.0\%, Table~\ref{tab:matrix}). The injection neither
+helps nor hurts when pixels are already informative---an important sanity
+check: the extra channel does not act as a crutch that destabilizes the
+pretrained policy.
+
+\subsection{Content, not presence}
+Isolating what the model reads from the channel: removing the pose entirely
+(E1, 50.0\%) or replacing it with wrong content at full visibility (E2,
+52.0\%) costs 11--13 points relative to correct poses (63.0\%). Because E2
+keeps $\nu{=}1$ and a spatially plausible measurement, the drop cannot be
+attributed to the visibility bit or to input-distribution shift alone---the
+policy uses the \emph{content} of the metric observation. Residual E2$>$E1
+suggests a small benefit from the mere presence of a stable input.
+
+\subsection{Sensory degradation and the buffering effect}
+Global degradation costs the pure-vision baseline 16 points
+(62.0\%$\to$46.0\%, E3). Under the identical degradation, \tagvla{} loses
+only 7 points (63.0\%$\to$56.0\%, E4): the metric channel
+\textbf{bounds roughly half of the sensory-domain loss}. The contrast widens
+against the degraded zero-pose control (E5, 36.0\%): E4$-$E5 $=+20\pp$
+and E4$-$E3 $=+10\pp$. Reach-place rates tell the same story at the
+approach stage (74\% vs.\ 50\% and 46\%), and placement accuracy is best
+among degraded cells (27\,mm vs.\ 35/38\,mm), indicating the metric channel
+improves both ``whether'' and ``where''.
+
+\subsection{Detection availability under noise}
+The side-path detector retains a 44\% hit rate under degradation (vs.\
+50\% clean): roughly half the steps receive a genuine measurement, and the
+hard-gate covers the rest. The buffering effect therefore holds with a
+\emph{flaky} metric channel---the realistic condition for hardware.
+
+% ============================================================
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Reading the effect size}
+The clean-domain gap ($+1\pp$) is within seed noise and should not be
+over-claimed; the paper's claim is the \emph{interaction} between channel
+and domain: a factor-of-two reduction in degradation loss with causal
+controls. Practitioners deploying sim-trained policies can expect the metric
+channel to matter most exactly where visual transfer fails.
+
+\subsection{Toward hardware}
+The same detector, intrinsics, and hand-eye pipeline run on a physical
+SO-101 arm; calibration artifacts (RMS 0.21\,px intrinsics, eye-in-hand
+extrinsic solve) are included in the repository. A zero-real-data hardware
+trial is the natural next step; the present paper scopes its quantitative
+claims to simulation, where every confound in the matrix can be controlled.
+
+\subsection{Limitations}
+(i) The metric channel assumes a tag-equipped object; untagged or heavily
+occluded objects fall back to the E1/E5 behavior. (ii) One degradation model
+(noise/contrast/brightness)---though applied to every camera including the
+detector---does not cover motion blur or lens fouling. (iii) A single
+task family (pick-and-place) and base learner (SmolVLA); transfer of the
+injection recipe to other VLAs is untested. (iv) Clean-domain parity means
+the architecture's upside is conditional on domain shift existing at all.
+
+% ============================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+\tagvla{} injects AprilTag-derived metric tokens into a vision-language-action
+policy and, with a two-factor counterfactual evaluation, shows that a single
+domain-invariant measurement channel halves the success-rate loss caused by
+sensory domain degradation ($-16\pp \to -7\pp$) while leaving clean-domain
+performance untouched. The released training stack, scripted data pipeline,
+and CI-verified codebase make the recipe reproducible and ready for
+zero-real-data hardware validation.
+
+\section*{Reproducibility}
+
+Repository: \url{https://github.com/HBConline/tagvla} (architecture patches,
+scripted data generator, paired-seed evaluation harness, CI).
+
+\section*{Acknowledgments}
+
+Computed resources: single consumer GPU; all experiments reproducible under
+the released configuration files.
+
+% ============================================================
+\bibliographystyle{elsarticle-num}
+\bibliography{references}
+
+\end{document}

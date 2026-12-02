@@ -12,3 +12,8 @@ scene_check*.png
 shot_*.png
 .superpowers/
 dist/
+paper/*.aux
+paper/*.log
+paper/*.bbl
+paper/*.blg
+paper/*.out

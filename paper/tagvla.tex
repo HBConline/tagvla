@@ -11,6 +11,8 @@
 \usepackage{siunitx}
 \usepackage{xcolor}
 \usepackage[svgnames]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit}
 \usepackage{hyperref}
 \hypersetup{colorlinks=true,linkcolor=NavyBlue,citecolor=NavyBlue,urlcolor=NavyBlue}
 
@@ -161,6 +163,53 @@ instructions, multi-modal context) while inheriting tag-grade metric accuracy.
 \section{Method}
 \label{sec:method}
 
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    node distance=6mm and 7mm,
+    box/.style={draw, rounded corners=2pt, align=center, inner sep=3pt, font=\footnotesize},
+    cam/.style={box, fill=SteelBlue!15},
+    tok/.style={box, fill=Goldenrod!25},
+    vlm/.style={box, fill=SeaGreen!12, minimum width=34mm, minimum height=14mm},
+    arr/.style={-{Stealth[length=2mm]}, thick}
+]
+\node[cam] (top) {overhead\ RGB};
+\node[cam, below=of top] (wrist) {wrist\ RGB};
+\node[box, right=14mm of top.south east] (pnp) {AprilTag\ PnP};
+\node[tok, right=of pnp] (pose) {$p_t\in\mathbb{R}^{10}$};
+\node[tok, above=3mm of pose] (t1) {$z_{pos}$};
+\node[tok, right=of t1] (t2) {$z_{rot}$};
+\node[tok, below=3mm of pose] (t3) {$z_{vis}$};
+\node[box, below=of t3] (anchor) {pixel anchor\ $(u,v)\!\to\!\phi$};
+\node[vlm, right=18mm of t2] (vlm) {VLM prefix\ \texttt{[vis;lang;state;metric]}};
+\node[box, right=of vlm] (expert) {action expert\ +adaLN-zero};
+\node[box, right=of expert] (act) {$a_{t:t+H}$};
+\node[box, below=10mm of vlm] (arm) {SO-101 / sim};
+\draw[arr] (top) -- (pnp);
+\draw[arr] (wrist) |- (pnp);
+\draw[arr] (pnp) -- (pose);
+\draw[arr] (pose) -- (t1);
+\draw[arr] (pose) -- (t2);
+\draw[arr] (pose) -- (t3);
+\draw[arr] (pose) |- (anchor);
+\draw[arr] (t1) -- (vlm);
+\draw[arr] (t2) -- (vlm);
+\draw[arr] (t3) |- (vlm);
+\draw[arr] (anchor) |- (vlm);
+\draw[arr] (vlm) -- (expert);
+\draw[arr] (expert) -- (act);
+\draw[arr] (act) |- (arm);
+\draw[arr, dashed] (arm.west) -- ++(-18mm,0) |- (top.west);
+\end{tikzpicture}
+\caption{TagVLA architecture. Dual-camera frames feed AprilTag PnP;
+the 10-DoF pose splits into position/rotation/visibility tokens that join the
+VLM prefix, while the pixel anchor writes $(u,v)$ into the visual stream.
+The action expert is modulated layer-wise by adaLN-zero and emits joint targets.
+A dashed feedback loop closes the loop in simulation or on hardware.}
+\label{fig:arch}
+\end{figure}
+
+
 \subsection{Problem formulation}
 \label{sec:problem}
 
@@ -307,6 +356,17 @@ repository.
 % ============================================================
 \section{Results}
 \label{sec:results}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_matrix.pdf}
+\caption{Success rate across the two-factor matrix (paired seeds).
+Blue: clean sensory domain; red: degraded (contrast/brightness/noise applied
+to all cameras). The metric channel limits the degradation loss to $-7\pp$
+versus $-16\pp$ for pure vision; zeroed and wrong-content controls remove
+the gain.}
+\label{fig:matrix}
+\end{figure}
 
 \subsection{Clean domain: parity, not regression}
 The metric-injected policy matches the pure-vision baseline in the clean

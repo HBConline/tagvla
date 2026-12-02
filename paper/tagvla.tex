@@ -210,6 +210,13 @@ A dashed feedback loop closes the loop in simulation or on hardware.}
 \end{figure}
 
 
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_sequence.pdf}
+\caption{Input prefix of \tagvla{}. The three metric tokens (position, rotation, visibility---highlighted) are appended to the standard visual/language/state tokens and processed jointly by the VLM; the action expert reads the same sequence through adaLN-zero.}
+\label{fig:sequence}
+\end{figure}
+
 \subsection{Problem formulation}
 \label{sec:problem}
 
@@ -277,6 +284,15 @@ model therefore has an explicit, testable off-switch for the measurement
 channel---the basis of the zero-pose control in Section~\ref{sec:protocol}.
 
 \subsection{Training data and augmentation}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\columnwidth]{figures/fig_data.png}
+\caption{Sample frames from the scripted demonstration corpus (three object families, six colors, randomized poses): overhead and wrist views recorded synchronously at 50\,Hz with 10-D pose labels.}
+\label{fig:data}
+\end{figure}
+
+
 \label{sec:data}
 
 A scripted MuJoCo pipeline~\cite{todorov2012mujoco} generates 1,000
@@ -296,6 +312,15 @@ NaNs.
 \label{sec:setup}
 
 \subsection{Base learner and training}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.55\columnwidth]{figures/fig_train.pdf}
+\caption{Training curves (EMA of flow-matching loss) for both conditions under an identical schedule. The metric channel does not slow convergence; both runs plateau near $0.02$.}
+\label{fig:train}
+\end{figure}
+
+
 We fine-tune SmolVLA (500M-parameter VLM + flow-matching action
 head)~\cite{black2024pi0,lerobot2025} for 15,000 steps, batch size 8, on a
 single RTX~4060Ti. The baseline uses the identical schedule with the pose
@@ -405,6 +430,15 @@ detector input.}
 \label{fig:buffer}
 \end{figure}
 
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.8\columnwidth]{figures/fig_paired.pdf}
+\caption{Per-seed outcomes before and after degradation (paired trials, $n{=}50$). Pure vision flips 11 successes to failures; \tagvla{} loses 9 while gaining 6---the individual flips behind the aggregate rates.}
+\label{fig:paired}
+\end{figure}
+
+
+
 
 Global degradation costs the pure-vision baseline 16 points
 (62.0\%$\to$46.0\%, E3). Under the identical degradation, \tagvla{} loses
@@ -442,6 +476,13 @@ Among cells that reach the box, \tagvla{} under degradation places most
 precisely (median $27$\,mm vs.\ $35$--$38$\,mm for the degraded
 controls).}
 \label{fig:ecdf}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.62\columnwidth]{figures/fig_forest.pdf}
+\caption{All seven cells with Wilson 95\% confidence intervals. The degraded cells separate cleanly by channel: \tagvla{} (blue, $[42.3, 68.8]$) vs.\ its zero-pose control (gray, $[24.1, 49.9]$).}
+\label{fig:forest}
 \end{figure}
 
 \subsection{Statistical analysis}

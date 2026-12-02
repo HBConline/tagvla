@@ -385,6 +385,27 @@ policy uses the \emph{content} of the metric observation. Residual E2$>$E1
 suggests a small benefit from the mere presence of a stable input.
 
 \subsection{Sensory degradation and the buffering effect}
+
+\begin{figure}[t]
+\centering
+\begin{minipage}[t]{0.48\columnwidth}
+\centering
+\includegraphics[width=\linewidth]{figures/fig_buffering.pdf}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\columnwidth}
+\centering
+\includegraphics[width=\linewidth]{figures/fig_degrade_demo.png}
+\end{minipage}
+\caption{Sensory degradation and the buffering effect.
+(a)~Clean$\to$degraded success-rate slopes: pure vision loses $16\pp$,
+\tagvla{} loses $7\pp$; the zero-pose control collapses to $36\%$.
+(b)~What the degradation does to an overhead frame: contrast, brightness
+and additive noise applied identically to every camera---including the
+detector input.}
+\label{fig:buffer}
+\end{figure}
+
+
 Global degradation costs the pure-vision baseline 16 points
 (62.0\%$\to$46.0\%, E3). Under the identical degradation, \tagvla{} loses
 only 7 points (63.0\%$\to$56.0\%, E4): the metric channel
@@ -402,6 +423,69 @@ hard-gate covers the rest. The buffering effect therefore holds with a
 \emph{flaky} metric channel---the realistic condition for hardware.
 
 % ============================================================
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_funnel.pdf}
+\caption{Stage-wise reach rates across all seven cells (percentage of
+trials that reached each stage or later; top numbers are final success
+rates). Degradation mostly destroys the approach phase for pure vision
+(E3: only $50\%$ reach the box region), while the metric channel preserves
+it (E4: $74\%$).}
+\label{fig:funnel}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.62\columnwidth]{figures/fig_drop_ecdf.pdf}
+\caption{ECDF of final placement error (object-to-box-centre XY).
+Among cells that reach the box, \tagvla{} under degradation places most
+precisely (median $27$\,mm vs.\ $35$--$38$\,mm for the degraded
+controls).}
+\label{fig:ecdf}
+\end{figure}
+
+\subsection{Statistical analysis}
+\label{sec:stats}
+
+Table~\ref{tab:stats} reports Wilson 95\% confidence intervals for every
+cell and exact McNemar tests on discordant paired seeds. The confirmatory
+contrast of the paper---\tagvla{} versus its own zero-pose control under
+identical degradation (E4 vs.\ E5)---is significant at $\alpha=0.05$
+($+20\pp$, $p=0.041$), and the clean-domain parity check
+(63.0\% vs.\ 62.0\%) is null as expected ($p=1.00$). Remaining contrasts
+are directional but underpowered at $n=50$: E4--E3 ($+10\pp$, $p=0.30$),
+full-clean--E1 ($+13\pp$, $p=0.24$). A difference-in-differences
+permutation test on the per-seed degradation loss (baseline $-12.0\pp$
+vs.\ \tagvla{} $-6.0\pp$ mean loss) yields $p=0.69$, i.e.\ the
+buffering interaction is estimated at $-6\pp$ with wide uncertainty at
+this sample size; we report it as an effect-size estimate rather than a
+discovery. All tests are two-sided and uncorrected for multiplicity; the
+pre-specified primary contrast (E4--E5) is the one we interpret
+confirmatorily.
+
+\begin{table}[t]
+\centering
+\caption{Success rate with Wilson 95\% CI, and exact McNemar tests on
+discordant paired seeds. Primary contrast marked $^\ast$.}
+\label{tab:stats}
+\begin{tabular}{lcccc}
+\toprule
+Cell & Success & 95\% CI & Contrast & $p$ \\
+\midrule
+baseline clean & 62.0\% & $[52.2, 70.9]$ & vs.\ full clean & 1.00 \\
+full clean & 63.0\% & $[53.2, 71.8]$ & vs.\ baseline clean & 1.00 \\
+E1 zero clean & 50.0\% & $[36.6, 63.4]$ & vs.\ full clean$^{\dagger}$ & 0.24 \\
+E2 wrong clean & 52.0\% & $[38.5, 65.2]$ & vs.\ full clean$^{\dagger}$ & 0.40 \\
+E3 baseline degraded & 46.0\% & $[33.0, 59.6]$ & vs.\ full degraded$^{\dagger}$ & 0.30 \\
+E4 full degraded & 56.0\% & $[42.3, 68.8]$ & \textbf{vs.\ E5}$^{\ast}$ & \textbf{0.041} \\
+E5 zero degraded & 36.0\% & $[24.1, 49.9]$ & --- & --- \\
+\midrule
+\multicolumn{5}{l}{\footnotesize $^{\ast}$ pre-specified primary contrast; $^{\dagger}$ seeds 0--49 subset.} \\
+\multicolumn{5}{l}{\footnotesize DiD (degradation loss: baseline $12.0\pp$ vs.\ \tagvla{} $6.0\pp$): permutation $p=0.69$.} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \section{Discussion}
 \label{sec:discussion}
 

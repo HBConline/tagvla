@@ -12,7 +12,7 @@
 \usepackage{xcolor}
 \usepackage[svgnames]{xcolor}
 \usepackage{tikz}
-\usetikzlibrary{positioning,arrows.meta,fit}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds}
 \usepackage{hyperref}
 \hypersetup{colorlinks=true,linkcolor=NavyBlue,citecolor=NavyBlue,urlcolor=NavyBlue}
 
@@ -180,46 +180,80 @@ The present paper addresses exactly that intersection.
 \begin{figure}[t]
 \centering
 \begin{tikzpicture}[
-    node distance=6mm and 7mm,
-    box/.style={draw, rounded corners=2pt, align=center, inner sep=3pt, font=\footnotesize},
-    cam/.style={box, fill=SteelBlue!15},
-    tok/.style={box, fill=Goldenrod!25},
-    vlm/.style={box, fill=SeaGreen!12, minimum width=34mm, minimum height=14mm},
-    arr/.style={-{Stealth[length=2mm]}, thick}
+    font=\footnotesize,
+    box/.style={draw, rounded corners=3pt, align=center, inner sep=4pt,
+                fill=white, line width=0.7pt},
+    cam/.style={box, fill=blue!8},
+    pnp/.style={box, fill=blue!14},
+    tok/.style={box, fill=orange!18, line width=1.0pt, draw=orange!60!black},
+    vlm/.style={box, fill=green!10, line width=0.9pt, draw=green!45!black},
+    exp/.style={box, fill=green!6},
+    act/.style={box, fill=gray!12},
+    lane/.style={rounded corners=5pt, line width=0.6pt, dash pattern=on 3pt off 2pt},
+    arr/.style={-{Stealth[length=2.2mm]}, line width=0.9pt, draw=#1},
+    arr/.default={black!70},
 ]
-\node[cam] (top) {overhead\ RGB};
-\node[cam, below=of top] (wrist) {wrist\ RGB};
-\node[box, right=14mm of top.south east] (pnp) {AprilTag\ PnP};
-\node[tok, right=of pnp] (pose) {$p_t\in\mathbb{R}^{10}$};
-\node[tok, above=3mm of pose] (t1) {$z_{pos}$};
-\node[tok, right=of t1] (t2) {$z_{rot}$};
-\node[tok, below=3mm of pose] (t3) {$z_{vis}$};
-\node[box, below=of t3] (anchor) {pixel anchor\ $(u,v)\!\to\!\phi$};
-\node[vlm, right=18mm of t2] (vlm) {VLM prefix\ \texttt{[vis;lang;state;metric]}};
-\node[box, right=of vlm] (expert) {action expert\ +adaLN-zero};
-\node[box, right=of expert] (act) {$a_{t:t+H}$};
-\node[box, below=10mm of vlm] (arm) {SO-101 / sim};
-\draw[arr] (top) -- (pnp);
-\draw[arr] (wrist) |- (pnp);
-\draw[arr] (pnp) -- (pose);
-\draw[arr] (pose) -- (t1);
-\draw[arr] (pose) -- (t2);
-\draw[arr] (pose) -- (t3);
-\draw[arr] (pose) |- (anchor);
-\draw[arr] (t1) -- (vlm);
-\draw[arr] (t2) -- (vlm);
-\draw[arr] (t3) |- (vlm);
-\draw[arr] (anchor) |- (vlm);
-\draw[arr] (vlm) -- (expert);
-\draw[arr] (expert) -- (act);
-\draw[arr] (act) |- (arm);
-\draw[arr, dashed] (arm.west) -- ++(-18mm,0) |- (top.west);
+% ---- lane backgrounds ----
+\begin{scope}[on background layer]
+\fill[blue!4, lane]   (-0.35,-0.55)  rectangle (4.55, 3.15);
+\fill[orange!5, lane] ( 4.85,-0.55)  rectangle (9.05, 3.15);
+\fill[green!4, lane]  ( 9.35,-0.55)  rectangle (15.6, 3.15);
+\fill[gray!6, lane]   (15.9,-0.55)   rectangle (21.6, 3.15);
+\node[above, font=\bfseries\footnotesize, text=blue!55!black]   at (2.1, 3.15) {sensing};
+\node[above, font=\bfseries\footnotesize, text=orange!65!black] at (6.95, 3.15) {metric fusion};
+\node[above, font=\bfseries\footnotesize, text=green!45!black]  at (12.5, 3.15) {vision-language model};
+\node[above, font=\bfseries\footnotesize, text=black!60]        at (18.75, 3.15) {control};
+\end{scope}
+% ---- sensing ----
+\node[cam]  (top)  {overhead\ camera};
+\node[cam]  (wrist) at (0,-0.15) {wrist\ camera};
+\node[pnp]  (pnp)  at (3.5, 1.5) {AprilTag\ PnP};
+\node[tok, minimum width=1.5cm] (pose) at (3.5, 0.25) {$p_t\in\mathbb{R}^{10}$};
+\draw[arr=blue!60!black] (top)  -- (pnp);
+\draw[arr=blue!60!black] (wrist) -- (pnp);
+\draw[arr=blue!60!black] (pnp)  -- (pose);
+% ---- fusion ----
+\node[tok] (zpos) at (5.55, 2.35) {$z_{\mathrm{pos}}$};
+\node[tok] (zrot) at (6.95, 2.35) {$z_{\mathrm{rot}}$};
+\node[tok] (zvis) at (8.35, 2.35) {$z_{\mathrm{vis}}$};
+\node[box, fill=orange!8] (anchor) at (6.95, 0.25)
+      {pixel anchor\ $(u,v)\!\rightarrow\!\phi$ + Gaussian};
+\draw[arr=orange!60!black] (pose) -- (zpos);
+\draw[arr=orange!60!black] (pose) |- (zrot);
+\draw[arr=orange!60!black] (pose) |- (zvis);
+\draw[arr=orange!60!black] (pose) -- (anchor);
+% ---- vlm ----
+\node[vlm, minimum width=4.6cm, minimum height=2.5cm] (vlmbox) at (12.5, 1.45) {};
+\node[font=\bfseries\footnotesize, text=green!40!black, above] at (12.5, 2.7) {VLM prefix};
+% token strip inside
+\begin{scope}[shift={(10.45,1.85)}]
+  \node[box, fill=blue!10, minimum width=1.55cm, minimum height=0.5cm] at (0.8,0) {patches};
+  \node[box, fill=green!12, minimum width=1.05cm, minimum height=0.5cm] at (2.2,0) {lang};
+  \node[box, fill=orange!14, minimum width=0.75cm, minimum height=0.5cm] at (3.15,0) {state};
+  \node[tok, minimum width=1.6cm, minimum height=0.5cm] at (4.35,0) {metric $\times$3};
+\end{scope}
+\node[box, fill=white, minimum width=3.6cm, minimum height=0.85cm] at (12.5, 0.65)
+      {self-attention over joint prefix};
+\draw[arr=orange!60!black] (zpos) -- (vlmbox.north west);
+\draw[arr=orange!60!black] (zrot) -- (vlmbox.north);
+\draw[arr=orange!60!black] (zvis) -- (vlmbox.north east);
+\draw[arr=orange!60!black] (anchor) -- (vlmbox.south west);
+% ---- control ----
+\node[exp] (exp) at (17.1, 2.1) {action expert\ adaLN-zero};
+\node[act] (act) at (19.9, 2.1) {$a_{t:t+H}$\ 6 joints};
+\node[act, fill=gray!18] (arm) at (18.7, 0.35) {SO-101 / simulator};
+\draw[arr=green!55!black] (vlmbox.east) -- (exp);
+\draw[arr] (exp) -- (act);
+\draw[arr] (act) -- (arm);
+\draw[arr, dashed, draw=black!55] (arm.west) -- ++(-0.7,0)
+      |- (top.west) node[near start, above, font=\scriptsize, sloped] {observations};
 \end{tikzpicture}
-\caption{TagVLA architecture. Dual-camera frames feed AprilTag PnP;
-the 10-DoF pose splits into position/rotation/visibility tokens that join the
-VLM prefix, while the pixel anchor writes $(u,v)$ into the visual stream.
-The action expert is modulated layer-wise by adaLN-zero and emits joint targets.
-A dashed feedback loop closes the loop in simulation or on hardware.}
+\caption{\tagvla{} architecture. Blue lane: dual cameras feed AprilTag PnP
+to the 10-DoF pose. Orange lane: the pose splits into position/rotation/
+visibility tokens (thick borders) and a pixel anchor written into the visual
+stream. Green lane: the joint VLM prefix is processed by the transformer;
+the action expert reads it under adaLN-zero modulation. Gray lane: joint
+targets drive the arm (or simulator), closing the observation loop.}
 \label{fig:arch}
 \end{figure}
 
@@ -484,7 +518,7 @@ it (E4: $74\%$).}
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.62\columnwidth]{figures/fig_drop_ecdf.pdf}
+\includegraphics[width=0.62\columnwidth]{figures/fig_ecdf.pdf}
 \caption{ECDF of final placement error (object-to-box-centre XY).
 Among cells that reach the box, \tagvla{} under degradation places most
 precisely (median $27$\,mm vs.\ $35$--$38$\,mm for the degraded

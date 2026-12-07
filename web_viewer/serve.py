@@ -19,6 +19,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 LOCK = threading.Lock()
 STATE = {"qpos": [], "t": 0.0, "stamp": 0.0}
 CTRL = [0.0] * 6
+PAUSE = {"flag": False}
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -54,7 +55,11 @@ class Handler(SimpleHTTPRequestHandler):
             self._reply(200, body=b"ok")
         elif self.path.startswith("/ctrl"):
             with LOCK:
-                CTRL[:] = [float(x) for x in data][:6]
+                if isinstance(data, dict):
+                    CTRL[:] = [float(x) for x in data.get("ctrl", CTRL)][:6]
+                    PAUSE["flag"] = bool(data.get("pause", False))
+                else:
+                    CTRL[:] = [float(x) for x in data][:6]
             self._reply(200, body=b"ok")
         else:
             self._reply(404)
@@ -62,7 +67,8 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path.startswith("/ctrl"):
             with LOCK:
-                body = json.dumps(list(CTRL)).encode()
+                body = json.dumps(
+                    {"ctrl": list(CTRL), "pause": PAUSE["flag"]}).encode()
             self._reply(200, "application/json", body)
             return
         if self.path.startswith("/events"):

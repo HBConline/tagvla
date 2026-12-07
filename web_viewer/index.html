@@ -2,24 +2,30 @@
 <html lang="zh">
 <head>
 <meta charset="utf-8">
-<title>SO-ARM101 · MuJoCo Web Viewer</title>
+<title>SO-ARM101 · MuJoCo 联动控制台</title>
 <style>
-  :root { --blue:#0072B2; --ink:#1a1a1a; --panel:#ffffffee; }
+  :root { --blue:#0072B2; --live:#009E73; --ink:#1a1a1a; --panel:#fffffff2; }
   * { box-sizing:border-box; margin:0; padding:0; }
   html,body { width:100%; height:100%; overflow:hidden;
-    font-family:"Segoe UI",system-ui,sans-serif; background:#101418; color:var(--ink); }
+    font-family:"Segoe UI",system-ui,sans-serif; background:#0d1117; color:var(--ink); }
   #app { display:flex; width:100%; height:100%; }
   #view { flex:1; position:relative; }
   canvas { display:block; width:100%; height:100%; }
   #hud { position:absolute; left:12px; top:12px; background:var(--panel);
-    border:1px solid #c9daf0; border-radius:8px; padding:10px 14px;
-    font-size:13px; line-height:1.5; min-width:230px; box-shadow:0 2px 10px #0004; }
-  #hud b { color:var(--blue); }
-  #status { font-weight:600; }
-  #status.err { color:#c0392b; }
-  #panel { width:290px; background:#f6f9fc; border-left:1px solid #d5e2f0;
+    border:1px solid #c9daf0; border-radius:10px; padding:12px 14px;
+    font-size:13px; line-height:1.55; min-width:270px; box-shadow:0 4px 16px #0005; }
+  .chip { display:inline-block; padding:2px 10px; border-radius:999px;
+    font-size:11px; font-weight:700; letter-spacing:.5px; margin-right:6px; }
+  .chip.live { background:#d9f3e7; color:var(--live); border:1px solid var(--live); }
+  .chip.local { background:#fff3d6; color:#b8860b; border:1px solid #e6b800; }
+  .chip.err   { background:#fde2e0; color:#c0392b; border:1px solid #c0392b; }
+  #status { font-weight:600; margin-bottom:4px; }
+  .kv { font-family:Consolas,monospace; font-size:11.5px; color:#334;
+        word-break:break-all; }
+  .kv b { color:var(--blue); }
+  #panel { width:300px; background:#f6f9fc; border-left:1px solid #d5e2f0;
     padding:14px; overflow-y:auto; }
-  #panel h1 { font-size:15px; color:var(--blue); margin-bottom:4px; }
+  #panel h1 { font-size:15px; color:var(--blue); margin-bottom:2px; }
   #panel .hint { font-size:11px; color:#667; margin-bottom:12px; }
   .row { margin-bottom:10px; }
   .row label { display:flex; justify-content:space-between; font-size:12px;
@@ -27,7 +33,7 @@
   .row label span { font-family:Consolas,monospace; color:var(--blue); font-weight:600; }
   input[type=range] { width:100%; accent-color:var(--blue); }
   .btns { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }
-  button { flex:1; min-width:70px; padding:7px 4px; border:1px solid var(--blue);
+  button { flex:1; min-width:68px; padding:7px 4px; border:1px solid var(--blue);
     background:#fff; color:var(--blue); border-radius:6px; cursor:pointer;
     font-size:12px; font-weight:600; }
   button:hover { background:var(--blue); color:#fff; }
@@ -38,14 +44,16 @@
 <div id="app">
   <div id="view">
     <div id="hud">
-      <div id="status">loading MuJoCo wasm…</div>
-      <div id="info"></div>
+      <div id="status"><span class="chip local" id="modeChip">LOCAL</span><span id="modeText">本地仿真</span></div>
+      <div class="kv" id="info">qpos: —</div>
+      <div class="kv" id="ctrlinfo">ctrl: —</div>
+      <div class="kv" id="srcinfo"></div>
       <div id="fps"></div>
     </div>
   </div>
   <div id="panel">
-    <h1>SO-ARM101 控制面板</h1>
-    <div class="hint">拖动滑条控制关节 · 画面中左键旋转 / 滚轮缩放 / 右键平移 · 方向键微调选中关节点 · 1–6 选关节</div>
+    <h1>SO-ARM101 联动控制台</h1>
+    <div class="hint">绿=原生 MuJoCo 实时联动 / 黄=本地仿真 · 左键旋转 滚轮缩放 右键平移 · 方向键微调 · 1-6 选关节</div>
     <div id="sliders"></div>
     <div class="btns">
       <button id="btnHome">回零位</button>
@@ -53,7 +61,7 @@
       <button id="btnGrab">开合爪</button>
       <button id="btnPause">暂停</button>
     </div>
-    <div id="fps"></div>
+    <div id="fps2"></div>
   </div>
 </div>
 
@@ -65,112 +73,229 @@ import * as THREE from 'three';
 import loadMujoco from './vendor316/mujoco.js';
 
 const $ = id => document.getElementById(id);
-const setStatus = (t, err=false) => {
-  const el = $('status'); el.textContent = t; el.className = err ? 'err' : '';
-  console.log('[viewer]', t);
-};
-
 const JOINTS = ['shoulder_pan','shoulder_lift','elbow_flex',
                 'wrist_flex','wrist_roll','gripper'];
-const HOME = [0, 0, 0, 0, 0, 0];
+const HOME = [0,0,0,0,0,0];
 
-let M, model, data, scene3d, camera3d, renderer, mjvScene, mjvOpt, mjvCam;
-let paused = false, selected = 0, sliderEls = [], lookat = null;
-let frames = 0, lastT = performance.now(), fps = 0, mjvPert = null;
-let armGroup = null;
+let M, model, data, scene3d, camera3d, renderer;
+let mjvScene, mjvOpt, mjvCam, mjvPert, armGroup, groundMat;
+let paused = false, selected = 0, sliderEls = [];
+let frames = 0, lastT = performance.now(), fps = 0;
+let mirror = false, lastLive = 0;
+let waveT = -1, grabT = -1;
 const ctrl = new Float32Array(6);
+let es = null;
 
 async function fetchBuf(url) {
   const r = await fetch(url);
   if (!r.ok) throw new Error(`fetch ${url}: ${r.status}`);
   return await r.arrayBuffer();
 }
+function setStatus(mode, text) {
+  const chip = $('modeChip'), t = $('modeText');
+  chip.className = 'chip ' + mode;
+  chip.textContent = mode === 'live' ? 'LIVE' : mode === 'err' ? 'ERROR' : 'LOCAL';
+  t.textContent = text;
+  console.log('[viewer]', mode, text);
+}
 
 async function init() {
-  window.addEventListener('unhandledrejection', e =>
-    console.log('UNHANDLED:', e.reason));
-  const origFetch = window.fetch;
-  window.fetch = async (...a) => {
-    const r = await origFetch(...a);
-    if (!r.ok) console.log('FETCH_FAIL', r.status, a[0]);
-    return r;
-  };
-  setStatus('loading wasm…');
+  setStatus('local', '加载 wasm…');
   try { Object.defineProperty(navigator, 'hardwareConcurrency',
-                                 { get: () => 2 }); } catch (e) {}
-  M = await loadMujoco();  // preload workers:
-  // mj_loadXML/mj_step spawn threads; empty pool = deadlock+crash
+                               { get: () => 2 }); } catch (e) {}
+  M = await loadMujoco();
 
-  // ---- write model files into the emscripten FS ----
   const FS = M.FS;
-  FS.mkdirTree('/scene');
-  const files = [
-    ['so101_web.xml', './so101_web.xml'],
-    ['backdrop_sphere.obj', './backdrop_sphere.obj'],
-  ];
-  for (const i of [1,2,3,4,5,6,7,8,9,10,11,12,13]) { /* filled below */ }
-  // meshes referenced by xml as assets/*.stl
-  const meshNames = [
-    'base_motor_holder_so101_v1','base_so101_v2','motor_holder_so101_base_v1',
-    'motor_holder_so101_wrist_v1','moving_jaw_so101_v1','rotation_pitch_so101_v1',
-    'sts3215_03a_no_horn_v1','sts3215_03a_v1','under_arm_so101_v1',
-    'upper_arm_so101_v1','waveshare_mounting_plate_so101_v2',
-    'wrist_roll_follower_so101_v1','wrist_roll_pitch_so101_v2',
-  ];
-  setStatus('fetching model files…');
-  for (const [dest, src] of files) {
-    FS.writeFile('/scene/' + dest, new Uint8Array(await fetchBuf(src)));
-  }
   FS.mkdirTree('/scene/assets');
-  for (const n of meshNames) {
+  FS.writeFile('/scene/so101_web.xml',
+               new Uint8Array(await fetchBuf('./so101_web.xml')));
+  FS.writeFile('/scene/backdrop_sphere.obj',
+               new Uint8Array(await fetchBuf('./backdrop_sphere.obj')));
+  const meshes = ['base_motor_holder_so101_v1','base_so101_v2',
+    'motor_holder_so101_base_v1','motor_holder_so101_wrist_v1',
+    'moving_jaw_so101_v1','rotation_pitch_so101_v1','sts3215_03a_no_horn_v1',
+    'sts3215_03a_v1','under_arm_so101_v1','upper_arm_so101_v1',
+    'waveshare_mounting_plate_so101_v2','wrist_roll_follower_so101_v1',
+    'wrist_roll_pitch_so101_v2'];
+  for (const n of meshes)
     FS.writeFile('/scene/assets/' + n + '.stl',
                  new Uint8Array(await fetchBuf('./assets/' + n + '.stl')));
-  }
 
-  // ---- load model ----
-  setStatus('compiling model…');
   model = M.MjModel.mj_loadXML('/scene/so101_web.xml');
   data = new M.MjData(model);
-  if (model.nq < 6) throw new Error('model loaded but nq too small');
   M.mj_forward(model, data);
 
-  // ---- three.js scene ----
+  buildThree();
+  buildSliders();
+  bindMouse(); bindKeys(); bindButtons();
+  window.addEventListener('resize', onResize);
+  connectBridge();
+  setStatus('local', 'MODEL_OK  nq=' + model.nq + ' nu=' + model.nu);
+  requestAnimationFrame(tick);
+}
+
+/* ---------------- three.js scene ---------------- */
+function buildThree() {
   const view = $('view');
   renderer = new THREE.WebGLRenderer({ antialias:true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(view.clientWidth, view.clientHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
   view.appendChild(renderer.domElement);
+
+  const cv = document.createElement('canvas'); cv.width = 2; cv.height = 256;
+  const g = cv.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0, '#243447'); grad.addColorStop(1, '#0d1117');
+  g.fillStyle = grad; g.fillRect(0, 0, 2, 256);
+  const bg = new THREE.CanvasTexture(cv);
+  bg.colorSpace = THREE.SRGBColorSpace;
+
   scene3d = new THREE.Scene();
-  scene3d.background = new THREE.Color(0x141a20);
+  scene3d.background = bg;
+
   camera3d = new THREE.PerspectiveCamera(
-    50, view.clientWidth / view.clientHeight, 0.01, 50);
+    42, view.clientWidth / view.clientHeight, 0.01, 60);
+
+  scene3d.add(new THREE.HemisphereLight(0xdfe9ff, 0x30343a, 0.75));
+  const key = new THREE.DirectionalLight(0xffffff, 1.35);
+  key.position.set(0.6, 1.6, 0.9);
+  key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.camera.left = -0.7; key.shadow.camera.right = 0.7;
+  key.shadow.camera.top = 0.7;  key.shadow.camera.bottom = -0.7;
+  key.shadow.camera.near = 0.2; key.shadow.camera.far = 4;
+  key.shadow.bias = -0.0004;
+  scene3d.add(key);
+  const rim = new THREE.DirectionalLight(0x88bbff, 0.35);
+  rim.position.set(-1, 0.6, -0.8);
+  scene3d.add(rim);
+
   armGroup = new THREE.Group();
-  armGroup.rotation.x = -Math.PI / 2;   // MuJoCo z-up -> three y-up
+  armGroup.rotation.x = -Math.PI / 2;     // MuJoCo z-up -> three y-up
   scene3d.add(armGroup);
-  scene3d.add(new THREE.AmbientLight(0xffffff, 0.55));
-  const key = new THREE.DirectionalLight(0xffffff, 1.1);
-  key.position.set(1.5, -1, 2.5); scene3d.add(key);
-  const fill = new THREE.DirectionalLight(0x88aaff, 0.35);
-  fill.position.set(-1, 1, -1); scene3d.add(fill);
+
+  groundMat = new THREE.MeshStandardMaterial({
+    color: 0x2b3440, roughness: 0.95, metalness: 0.0 });
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), groundMat);
+  ground.position.z = -0.002;
+  ground.receiveShadow = true;
+  armGroup.add(ground);
+
+  const grid = new THREE.GridHelper(3, 30, 0x3d4b5c, 0x27313d);
+  grid.position.y = 0.001;
+  scene3d.add(grid);
 
   mjvScene = new M.MjvScene(model, 10000);
   mjvOpt = new M.MjvOption();
   mjvPert = new M.MjvPerturb();
   mjvCam = new M.MjvCamera();
   mjvCam.azimuth = 135; mjvCam.elevation = 25; mjvCam.distance = 1.15;
-  lookat = mjvCam.lookat;           // Float32Array [x,y,z]
-  lookat[0] = 0.15; lookat[1] = 0; lookat[2] = 0.15;
-
-  buildSliders();
-  bindMouse();
-  bindKeys();
-  bindButtons();
-  window.addEventListener('resize', onResize);
-  setStatus('MODEL_OK nq=' + model.nq + ' nu=' + model.nu);
-  requestAnimationFrame(tick);
+  mjvCam.lookat[0] = 0.15; mjvCam.lookat[1] = 0; mjvCam.lookat[2] = 0.15;
 }
 
-// ---------- sliders ----------
+function buildGeomObject(g) {
+  const type = g.type, s = g.size;
+  let three;
+  if (type === 2)      three = new THREE.SphereGeometry(s[0], 24, 16);
+  else if (type === 3) three = new THREE.CapsuleGeometry(s[0], Math.max(0.001, s[1]*2), 8, 16);
+  else if (type === 5) three = new THREE.CylinderGeometry(s[0], s[0], Math.max(0.001, s[1]*2), 24);
+  else if (type === 6) three = new THREE.BoxGeometry(s[0]*2, s[1]*2, s[2]*2);
+  else if (type === 7) three = meshGeometry(g.dataid).clone();
+  else if (type === 4) { three = new THREE.SphereGeometry(1, 18, 14); three.scale(s[0], s[1], s[2]); }
+  else return null;
+  const rgba = g.rgba;
+  const isMetal = rgba[0] > 0.75 && rgba[1] > 0.75 && rgba[2] > 0.75;
+  const mat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(rgba[0], rgba[1], rgba[2]),
+    roughness: isMetal ? 0.35 : 0.62,
+    metalness: isMetal ? 0.55 : 0.08,
+    transparent: rgba[3] < 0.99, opacity: rgba[3],
+  });
+  const mesh = new THREE.Mesh(three, mat);
+  mesh.castShadow = true; mesh.receiveShadow = true;
+  mesh.position.set(g.pos[0], g.pos[1], g.pos[2]);
+  const m = g.mat;
+  mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().set(
+    m[0], m[1], m[2], 0,  m[3], m[4], m[5], 0,
+    m[6], m[7], m[8], 0,  0, 0, 0, 1));
+  return mesh;
+}
+
+const geomCache = new Map();
+function meshGeometry(dataid) {
+  if (geomCache.has(dataid)) return geomCache.get(dataid);
+  const adr = model.mesh_vertadr[dataid], num = model.mesh_vertnum[dataid];
+  const fadr = model.mesh_faceadr[dataid], fnum = model.mesh_facenum[dataid];
+  const verts = [], idx = [];
+  for (let i = 0; i < num; i++)
+    verts.push(model.mesh_vert[(adr+i)*3], model.mesh_vert[(adr+i)*3+1],
+               model.mesh_vert[(adr+i)*3+2]);
+  for (let i = 0; i < fnum*3; i++) idx.push(model.mesh_face[fadr+i]);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.setIndex(idx); geo.computeVertexNormals();
+  geomCache.set(dataid, geo);
+  return geo;
+}
+
+function syncScene() {
+  M.mjv_updateScene(model, data, mjvOpt, mjvPert, mjvCam, 0, mjvScene);
+  // remove old arm meshes (keep the ground plane)
+  for (let i = armGroup.children.length - 1; i >= 0; i--) {
+    const c = armGroup.children[i];
+    if (c.isMesh && c.material !== groundMat) {
+      c.geometry.dispose(); c.material.dispose(); armGroup.remove(c);
+    }
+  }
+  const n = mjvScene.ngeom;
+  for (let i = 0; i < n; i++) {
+    const obj = buildGeomObject(mjvScene.geoms[i]);
+    if (obj) armGroup.add(obj);
+  }
+}
+
+/* ---------------- bridge (native MuJoCo) ---------------- */
+function connectBridge() {
+  try { es = new EventSource('/events'); } catch (e) { return; }
+  es.onmessage = ev => {
+    try {
+      const st = JSON.parse(ev.data);
+      if (st.live && st.qpos && st.qpos.length === model.nq) {
+        if (!mirror) { mirror = true; setStatus('live', '原生 MuJoCo 实时联动'); }
+        lastLive = performance.now();
+        for (let i = 0; i < model.nq; i++) data.qpos[i] = st.qpos[i];
+        M.mj_forward(model, data);
+        $('srcinfo').innerHTML = '<b>src</b> native viewer · t=' +
+          (st.t || 0).toFixed(2) + 's';
+      }
+    } catch (e) {}
+  };
+  es.onerror = () => {};
+  setInterval(() => {
+    if (mirror && performance.now() - lastLive > 2500) {
+      mirror = false;
+      setStatus('local', '原生连接断开 → 本地仿真');
+      $('srcinfo').textContent = '';
+    }
+  }, 1000);
+}
+
+async function sendCtrl() {
+  if (!mirror) return;
+  try {
+    await fetch('/ctrl', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(Array.from(ctrl)),
+    });
+  } catch (e) {}
+}
+
+/* ---------------- controls ---------------- */
 function buildSliders() {
   const box = $('sliders');
   JOINTS.forEach((name, i) => {
@@ -183,29 +308,28 @@ function buildSliders() {
     sl.id = 's' + i;
     sl.addEventListener('input', () => {
       ctrl[i] = sl.value / 100 * rangeOf(i);
-      selected = i; refreshLabels();
+      selected = i; refreshLabels(); sendCtrl();
     });
     div.appendChild(lab); div.appendChild(sl); box.appendChild(div);
     sliderEls.push(sl);
   });
 }
 function rangeOf(i) {
-  // half-range in rad, from model actuator ctrlrange when present
   const r = model.actuator_ctrlrange;
   if (r && model.nu >= 6) {
     const lo = r[i*2], hi = r[i*2+1];
-    if (isFinite(lo) && isFinite(hi) && hi > lo) return Math.max(Math.abs(lo), Math.abs(hi));
+    if (isFinite(lo) && isFinite(hi) && hi > lo)
+      return Math.max(Math.abs(lo), Math.abs(hi));
   }
   return i === 5 ? 1.74 : 1.9;
 }
 function refreshLabels() {
   JOINTS.forEach((_, i) => {
     const el = $('v' + i);
-    if (el) el.textContent = ctrl[i].toFixed(2) + ' rad'
-      + (i === selected ? ' ◀' : '');
+    if (el) el.textContent = ctrl[i].toFixed(2) + ' rad' + (i === selected ? ' ◀' : '');
   });
 }
-function syncSlidersFromCtrl() {
+function syncSliders() {
   JOINTS.forEach((_, i) => {
     const sl = $('s' + i);
     if (sl && document.activeElement !== sl)
@@ -213,8 +337,14 @@ function syncSlidersFromCtrl() {
   });
   refreshLabels();
 }
+function clampCtrl() {
+  const r = model.actuator_ctrlrange;
+  for (let i = 0; i < 6; i++) {
+    const lo = r[i*2], hi = r[i*2+1];
+    if (isFinite(lo)) ctrl[i] = Math.max(lo, Math.min(hi, ctrl[i]));
+  }
+}
 
-// ---------- mouse orbit / pan / zoom ----------
 function bindMouse() {
   const dom = renderer.domElement;
   let mode = 0, lx = 0, ly = 0;
@@ -232,11 +362,10 @@ function bindMouse() {
       mjvCam.elevation = Math.max(-89, Math.min(89, mjvCam.elevation - dy * 0.4));
     } else {
       const s = mjvCam.distance * 0.0016;
-      // pan in camera plane (approx)
       const a = mjvCam.azimuth * Math.PI / 180;
-      lookat[0] -= (dx * Math.cos(a) - 0) * s;
-      lookat[2] += dy * s;
-      lookat[1] += dx * Math.sin(a) * s;
+      mjvCam.lookat[0] -= dx * Math.cos(a) * s;
+      mjvCam.lookat[2] += dy * s;
+      mjvCam.lookat[1] += dx * Math.sin(a) * s;
     }
   });
   dom.addEventListener('wheel', e => {
@@ -246,7 +375,6 @@ function bindMouse() {
   }, { passive:false });
 }
 
-// ---------- keyboard ----------
 function bindKeys() {
   window.addEventListener('keydown', e => {
     if (e.key >= '1' && e.key <= '6') {
@@ -257,21 +385,12 @@ function bindKeys() {
     if (e.key === 'ArrowRight') { ctrl[selected] += step; e.preventDefault(); }
     if (e.key === 'ArrowUp')    { selected = Math.max(0, selected-1); refreshLabels(); return; }
     if (e.key === 'ArrowDown')  { selected = Math.min(5, selected+1); refreshLabels(); return; }
-    clampCtrl(); syncSlidersFromCtrl();
+    clampCtrl(); syncSliders(); sendCtrl();
   });
 }
-function clampCtrl() {
-  const r = model.actuator_ctrlrange;
-  for (let i = 0; i < 6; i++) {
-    const lo = r[i*2], hi = r[i*2+1];
-    if (isFinite(lo)) ctrl[i] = Math.max(lo, Math.min(hi, ctrl[i]));
-  }
-}
 
-// ---------- preset buttons ----------
-let waveT = -1, grabT = -1;
 function bindButtons() {
-  $('btnHome').onclick = () => { ctrl.set(HOME); syncSlidersFromCtrl(); };
+  $('btnHome').onclick = () => { ctrl.set(HOME); syncSliders(); sendCtrl(); };
   $('btnWave').onclick  = () => { waveT = 0; };
   $('btnGrab').onclick  = () => { grabT = 0; };
   $('btnPause').onclick = () => {
@@ -280,98 +399,23 @@ function bindButtons() {
   };
 }
 
-function presets(dt) {
+function presets() {
   if (waveT >= 0) {
-    waveT += dt;
-    ctrl[0] = 0.9 * Math.sin(waveT * 2.0);          // wave pan
-    ctrl[3] = 0.6 * Math.sin(waveT * 4.0);          // wiggle wrist
+    waveT += 0.016;
+    ctrl[0] = 0.9 * Math.sin(waveT * 2.0);
+    ctrl[3] = 0.6 * Math.sin(waveT * 4.0);
     if (waveT > 6) { waveT = -1; ctrl[0] = 0; ctrl[3] = 0; }
-    syncSlidersFromCtrl();
+    syncSliders(); sendCtrl();
   }
   if (grabT >= 0) {
-    grabT += dt;
+    grabT += 0.016;
     ctrl[5] = (Math.floor(grabT * 1.5) % 2) ? 0.05 : 1.6;
     if (grabT > 4) { grabT = -1; ctrl[5] = 0; }
-    syncSlidersFromCtrl();
+    syncSliders(); sendCtrl();
   }
 }
 
-// ---------- geom → three ----------
-const geomCache = new Map();
-function meshGeometry(dataid) {
-  if (geomCache.has('m' + dataid)) return geomCache.get('m' + dataid);
-  const adr = model.mesh_vertadr[dataid];
-  const num = model.mesh_vertnum[dataid];
-  const fadr = model.mesh_faceadr[dataid];
-  const fnum = model.mesh_facenum[dataid];
-  const verts = [], idx = [];
-  for (let i = 0; i < num; i++) {
-    verts.push(model.mesh_vert[(adr+i)*3],
-               model.mesh_vert[(adr+i)*3+1],
-               model.mesh_vert[(adr+i)*3+2]);
-  }
-  for (let i = 0; i < fnum * 3; i++)
-    idx.push(model.mesh_face[fadr + i]);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  geomCache.set('m' + dataid, g);
-  return g;
-}
-
-function buildGeomObject(g) {
-  // g: MjvGeom
-  const type = g.type;   // 0 plane 2 sphere 3 capsule 4 ellipsoid 5 cylinder 6 box 7 mesh
-  let three;
-  const s = g.size;
-  if (type === 2)      three = new THREE.SphereGeometry(s[0], 20, 14);
-  else if (type === 3) three = new THREE.CapsuleGeometry(s[0], Math.max(0.001, s[1]*2), 6, 14);
-  else if (type === 5) three = new THREE.CylinderGeometry(s[0], s[0], Math.max(0.001, s[1]*2), 20);
-  else if (type === 6) three = new THREE.BoxGeometry(s[0]*2, s[1]*2, s[2]*2);
-  else if (type === 7) three = meshGeometry(g.dataid).clone();
-  else if (type === 4) { // ellipsoid → scaled sphere
-    three = new THREE.SphereGeometry(1, 16, 12);
-    three.scale(s[0], s[1], s[2]);
-  }
-  else return null;     // plane / hfield skipped (background covers it)
-  const rgba = g.rgba;
-  const mat = new THREE.MeshPhongMaterial({
-    color: new THREE.Color(rgba[0], rgba[1], rgba[2]),
-    transparent: rgba[3] < 0.99, opacity: rgba[3],
-    shininess: 20,
-  });
-  const mesh = new THREE.Mesh(three, mat);
-  mesh.position.set(g.pos[0], g.pos[1], g.pos[2]);
-  // g.mat: row-major 3x3
-  const m = g.mat;
-  const mat4 = new THREE.Matrix4().set(
-    m[0], m[1], m[2], 0,
-    m[3], m[4], m[5], 0,
-    m[6], m[7], m[8], 0,
-    0, 0, 0, 1);
-  mesh.quaternion.setFromRotationMatrix(mat4);
-  return mesh;
-}
-
-function syncScene() {
-  // update mjv scene from physics
-  M.mjv_updateScene(model, data, mjvOpt, mjvPert, mjvCam, 0, mjvScene);
-  // rebuild three objects (scene is small: ~30 geoms)
-  for (let i = armGroup.children.length - 1; i >= 0; i--) {
-    const c = armGroup.children[i];
-    if (c.isMesh) { c.geometry.dispose(); c.material.dispose();
-      armGroup.remove(c); }
-  }
-  const n = mjvScene.ngeom;
-  for (let i = 0; i < n; i++) {
-    const obj = buildGeomObject(mjvScene.geoms[i]);
-    if (obj) armGroup.add(obj);
-  }
-}
-
-// ---------- main loop ----------
-const NSTEPS = 32;  // 32 * 0.0005s = 16ms sim per frame ≈ realtime
+/* ---------------- loop ---------------- */
 function tick(now) {
   requestAnimationFrame(tick);
   const dt = Math.min(0.05, (now - lastT) / 1000);
@@ -379,17 +423,18 @@ function tick(now) {
   fps = fps * 0.9 + (1 / Math.max(dt, 1e-4)) * 0.1;
 
   if (!paused) {
-    presets(dt);
+    presets();
     for (let i = 0; i < 6; i++) data.ctrl[i] = ctrl[i];
-    for (let i = 0; i < NSTEPS; i++) M.mj_step(model, data);
+    if (!mirror) {
+      for (let i = 0; i < 32; i++) M.mj_step(model, data);
+    }
   }
   syncScene();
-  // sync three camera from mjv orbit params (z-up -> y-up)
   {
     const az = mjvCam.azimuth * Math.PI / 180;
     const el = mjvCam.elevation * Math.PI / 180;
     const dd = mjvCam.distance;
-    const lx = lookat[0], ly = lookat[1], lz = lookat[2];
+    const lx = mjvCam.lookat[0], ly = mjvCam.lookat[1], lz = mjvCam.lookat[2];
     const cx = lx + dd * Math.cos(el) * Math.cos(az);
     const cy = ly + dd * Math.cos(el) * Math.sin(az);
     const cz = lz + dd * Math.sin(el);
@@ -399,10 +444,19 @@ function tick(now) {
   renderer.render(scene3d, camera3d);
 
   frames++;
-  if (frames % 30 === 0) {
-    const q = [...Array(model.nq)].map((_, i) => data.qpos[i].toFixed(2));
-    $('info').innerHTML = '<b>qpos</b> [' + q.join(', ') + ']';
-    $('fps').textContent = fps.toFixed(0) + ' fps · step ' + frames;
+  if (frames % 20 === 0) {
+    const names = ['pan','lift','elb','wf','wr','grip'];
+    const q = [];
+    for (let i = 0; i < 6; i++) {
+      const qi = model.nq - 6 + i;
+      q.push(names[i] + '=' + data.qpos[qi].toFixed(2));
+    }
+    $('info').innerHTML = '<b>qpos</b> ' + q.join('  ');
+    const c = [];
+    for (let i = 0; i < 6; i++) c.push(ctrl[i].toFixed(2));
+    $('ctrlinfo').innerHTML = '<b>ctrl</b> ' + c.join('  ');
+    $('fps').textContent = fps.toFixed(0) + ' fps · step ' + frames +
+      (mirror ? ' · mirrored' : ' · local');
   }
 }
 
@@ -413,10 +467,7 @@ function onResize() {
   renderer.setSize(v.clientWidth, v.clientHeight);
 }
 
-init().catch(e => {
-  setStatus('ERROR: ' + e.message, true);
-  console.error(e);
-});
+init().catch(e => { setStatus('err', 'ERROR: ' + e.message); console.error(e); });
 </script>
 </body>
 </html>

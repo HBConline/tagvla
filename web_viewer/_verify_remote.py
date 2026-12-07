@@ -3,7 +3,7 @@ from playwright.sync_api import sync_playwright
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 
 def sim_t(txt):
-    m = re.search(r"t\s*=\s*([0-9.]+)", txt or "")
+    m = re.search(r"t\s*=?\s*([0-9.]+)", txt or "")
     return float(m.group(1)) if m else None
 
 with sync_playwright() as pw:
@@ -16,18 +16,18 @@ with sync_playwright() as pw:
 
     chip = ""
     for _ in range(40):
-        chip = p.evaluate("document.getElementById('chip')?.textContent || ''")
+        chip = p.evaluate("document.getElementById('link')?.textContent || ''")
         if "LIVE" in chip or "LOCAL" in chip: break
         p.wait_for_timeout(500)
     print("CHIP:", chip, flush=True)
-    assert "LIVE" in chip, chip
+    assert "LIVE" in chip, repr(chip)
 
     # ensure unpaused (previous runs may leave pause=true in the hub)
     p.evaluate("""fetch('/ctrl',{method:'POST',
         headers:{'Content-Type':'application/json'},
         body:JSON.stringify({ctrl:[0,0,0,0,0,0],pause:false})})""")
     p.wait_for_timeout(1200)
-    t0 = sim_t(p.evaluate("document.getElementById('simt').textContent"))
+    t0 = sim_t(p.evaluate("document.getElementById('clock').textContent"))
     print("T0:", t0, flush=True)
     assert t0 is not None
 
@@ -37,15 +37,15 @@ with sync_playwright() as pw:
         p.keyboard.press("ArrowRight")
     p.wait_for_timeout(2000)
     cmd = p.evaluate("document.getElementById('cmdq').textContent")
-    t1 = sim_t(p.evaluate("document.getElementById('simt').textContent"))
+    t1 = sim_t(p.evaluate("document.getElementById('clock').textContent"))
     print("CMD:", cmd, "| T1:", t1, flush=True)
 
     # pause: time must freeze
     p.click("#bPause")
     p.wait_for_timeout(600)
-    tp1 = sim_t(p.evaluate("document.getElementById('simt').textContent"))
+    tp1 = sim_t(p.evaluate("document.getElementById('clock').textContent"))
     p.wait_for_timeout(1500)
-    tp2 = sim_t(p.evaluate("document.getElementById('simt').textContent"))
+    tp2 = sim_t(p.evaluate("document.getElementById('clock').textContent"))
     print("PAUSE t:", tp1, "->", tp2, flush=True)
 
     p.screenshot(path="web_viewer/_verify_remote.png", full_page=True)

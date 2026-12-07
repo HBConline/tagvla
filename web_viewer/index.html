@@ -2,243 +2,243 @@
 <html lang="zh">
 <head>
 <meta charset="utf-8">
-<title>SO-ARM101 遥控器</title>
+<title>SO-101 // remote</title>
 <style>
-  :root { --blue:#0072B2; --live:#009E73; --ink:#1a1a1a; }
   * { box-sizing:border-box; margin:0; padding:0; }
-  body { font-family:"Segoe UI",system-ui,sans-serif; background:#0f141b;
-    color:#e8eef5; min-height:100vh; padding:18px; }
-  .wrap { max-width: 720px; margin: 0 auto; }
-  header { display:flex; align-items:center; gap:12px; margin-bottom:14px; }
-  h1 { font-size:18px; color:#7eb6ff; letter-spacing:.5px; }
-  .chip { padding:3px 12px; border-radius:999px; font-size:12px; font-weight:700; }
-  .chip.live { background:#0d3d2c; color:#3ddc97; border:1px solid #3ddc97; }
-  .chip.local { background:#3d3420; color:#e6b800; border:1px solid #e6b800; }
-  .t { margin-left:auto; font-family:Consolas,monospace; font-size:13px; color:#8aa0b8; }
-  .card { background:#161d27; border:1px solid #2a3546; border-radius:12px;
-    padding:16px; margin-bottom:14px; }
-  .card h2 { font-size:13px; color:#7eb6ff; margin-bottom:12px;
-    text-transform:uppercase; letter-spacing:1px; }
-  .jrow { display:grid; grid-template-columns: 110px 1fr 84px;
-    align-items:center; gap:10px; margin-bottom:12px; }
-  .jname { font-size:13px; color:#c6d4e5; }
-  .jname small { display:block; color:#5f728a; font-size:10px; }
-  .bar { position:relative; height:22px; background:#0b1017;
-    border-radius:6px; overflow:hidden; border:1px solid #2a3546; }
-  .fill { position:absolute; top:0; bottom:0; left:50%; width:0;
-    background:linear-gradient(90deg,#0072B2,#3fa9f5); transition:all .08s linear; }
-  .fill.neg { left:auto; right:50%; background:linear-gradient(90deg,#3fa9f5,#0072B2); }
-  .zero { position:absolute; top:0; bottom:0; left:50%; width:2px;
-    background:#44546a; }
-  .jval { font-family:Consolas,monospace; font-size:13px; text-align:right;
-    color:#7eb6ff; font-weight:600; }
-  .cmd { display:flex; gap:8px; flex-wrap:wrap; }
-  button { flex:1; min-width:90px; padding:10px 6px; font-size:13px;
-    font-weight:600; border-radius:8px; cursor:pointer; border:1px solid #3d5166;
-    background:#1d2836; color:#dbe7f5; }
-  button:hover { background:#27364a; border-color:#7eb6ff; }
-  button.primary { background:#0072B2; border-color:#0072B2; color:#fff; }
-  button.primary:hover { background:#0e5fa0; }
-  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-  .stat { display:flex; justify-content:space-between; font-size:12.5px;
-    padding:6px 10px; background:#0b1017; border-radius:6px;
-    font-family:Consolas,monospace; color:#8aa0b8; }
-  .stat b { color:#e8eef5; }
-  .hint { font-size:11.5px; color:#5f728a; line-height:1.6; margin-top:10px; }
-  kbd { background:#0b1017; border:1px solid #3d5166; border-radius:4px;
-    padding:0 5px; font-family:Consolas,monospace; font-size:11px; }
+  html,body { background:#141414; color:#c8c8c8;
+    font-family:Consolas,"Cascadia Mono",monospace; font-size:13px;
+    padding:20px; }
+  .box { max-width:680px; margin:0 auto; border:1px solid #2e2e2e;
+    background:#1a1a1a; }
+  .bar-top { display:flex; justify-content:space-between; align-items:center;
+    padding:8px 14px; border-bottom:1px solid #2e2e2e; background:#1e1e1e; }
+  .title { color:#d0d0d0; font-size:13px; letter-spacing:1px; }
+  .title b { color:#8ab4d8; font-weight:normal; }
+  .stat { font-size:12px; color:#7a7a7a; }
+  .dot { display:inline-block; width:8px; height:8px; margin-right:6px;
+    background:#5a9367; vertical-align:middle; }
+  .dot.off { background:#8a6d3b; }
+  .sec { padding:12px 14px; border-bottom:1px solid #2e2e2e; }
+  .sec:last-child { border-bottom:none; }
+  .sec h2 { font-size:11px; color:#6e6e6e; font-weight:normal;
+    letter-spacing:2px; margin-bottom:10px; }
+  .sec h2::before { content:"// "; color:#444; }
+  .jrow { display:grid; grid-template-columns:96px 1fr 96px;
+    gap:10px; align-items:center; margin-bottom:8px; }
+  .jn { color:#9a9a9a; font-size:12px; }
+  .jn i { display:block; color:#5c5c5c; font-style:normal; font-size:10px; }
+  .track { position:relative; height:18px; background:#101010;
+    border:1px solid #2a2a2a; }
+  .tick { position:absolute; left:50%; top:0; bottom:0; width:1px;
+    background:#3a3a3a; }
+  .fill { position:absolute; top:2px; bottom:2px; left:50%; width:0;
+    background:#4a7eb8; }
+  .fill.neg { left:auto; right:50%; }
+  .ghost { position:absolute; top:4px; bottom:4px; width:2px;
+    background:#c8c8c8; left:50%; opacity:.85; }
+  .jv { text-align:right; font-size:12px; color:#8ab4d8; }
+  .jv em { display:block; color:#6e6e6e; font-style:normal; font-size:10px; }
+  .btns { display:flex; gap:6px; flex-wrap:wrap; }
+  button { font-family:inherit; font-size:12px; padding:7px 14px;
+    background:#242424; color:#c8c8c8; border:1px solid #3a3a3a;
+    cursor:pointer; }
+  button:hover { background:#2e2e2e; border-color:#555; }
+  button.on { background:#2a3d2f; border-color:#5a9367; color:#8fbc9a; }
+  .kv { font-size:12px; color:#7a7a7a; line-height:1.7; }
+  .kv span { color:#c8c8c8; }
+  .kv .k { color:#5c5c5c; display:inline-block; width:72px; }
+  .foot { padding:6px 14px; border-top:1px solid #2e2e2e;
+    font-size:11px; color:#5c5c5c; display:flex; justify-content:space-between; }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <h1>SO-ARM101 遥控器</h1>
-    <span class="chip local" id="chip">连接中…</span>
-    <span class="t" id="tstat">t = —</span>
-  </header>
+<div class="box">
+  <div class="bar-top">
+    <div class="title">SO-101 <b>//</b> REMOTE</div>
+    <div class="stat"><span class="dot off" id="dot"></span><span id="link">link…</span></div>
+    <div class="stat" id="clock">t 0.00s</div>
+  </div>
 
-  <div class="card">
-    <h2>关节控制 · 目标 vs 实际</h2>
+  <div class="sec">
+    <h2>joint command / actual</h2>
     <div id="joints"></div>
-    <div class="hint">
-      拖滑条 = 下发目标角（立即到原生 MuJoCo）·
-      <kbd>←</kbd><kbd>→</kbd> 微调选中关节点，<kbd>Shift</kbd> 加速 ·
-      <kbd>1</kbd>–<kbd>6</kbd> 选关节 · 蓝条=目标，亮条=实际
+  </div>
+
+  <div class="sec">
+    <h2>macros</h2>
+    <div class="btns">
+      <button id="bHome">home</button>
+      <button id="bWave">wave</button>
+      <button id="bGrab">grip</button>
+      <button id="bPause">pause</button>
     </div>
   </div>
 
-  <div class="card">
-    <h2>动作预设</h2>
-    <div class="cmd">
-      <button class="primary" id="bHome">回零位</button>
-      <button id="bWave">挥手机</button>
-      <button id="bGrab">开合爪</button>
-      <button id="bPause">暂停仿真</button>
+  <div class="sec">
+    <h2>state</h2>
+    <div class="kv">
+      <div><span class="k">src</span><span id="src">—</span></div>
+      <div><span class="k">cmd</span><span id="cmdq">[0,0,0,0,0,0]</span></div>
+      <div><span class="k">qpos</span><span id="qdisp">—</span></div>
     </div>
   </div>
 
-  <div class="card">
-    <h2>原生状态</h2>
-    <div class="stat"><span>模式</span><b id="mode">—</b></div>
-    <div class="stat"><span>仿真时间</span><b id="simt">—</b></div>
-    <div class="stat"><span>命令队列</span><b id="cmdq">—</b></div>
+  <div class="foot">
+    <span>drag track: set target &nbsp;|&nbsp; 1-6 select &nbsp;|&nbsp; ←→ nudge &nbsp;|&nbsp; shift ×5</span>
+    <span id="fps"></span>
   </div>
 </div>
 
 <script>
-const JOINTS = [
-  ['shoulder_pan',  '底座回转',  1.92],
-  ['shoulder_lift', '肩俯仰',    1.75],
-  ['elbow_flex',    '肘俯仰',    1.69],
-  ['wrist_flex',    '腕俯仰',    1.66],
-  ['wrist_roll',    '腕旋转',    2.80],
-  ['gripper',       '夹爪',      1.74],
+const J = [
+  ['pan',  'shoulder_pan',  1.92],
+  ['lift', 'shoulder_lift', 1.75],
+  ['elb',  'elbow_flex',    1.69],
+  ['wf',   'wrist_flex',    1.66],
+  ['wr',   'wrist_roll',    2.80],
+  ['grip', 'gripper',       1.74],
 ];
 const HOME = [0,0,0,0,0,0];
-let ctrl = [0,0,0,0,0,0];
-let pause = false, selected = 0;
-let mirror = false, lastLive = 0;
+let cmd = [0,0,0,0,0,0];
+let pause = false, sel = 0;
+let live = false, lastLive = 0;
 let waveT = -1, grabT = -1;
+let frames = 0, lastT = performance.now(), fps = 0;
 
 const $ = id => document.getElementById(id);
 
-// build joint rows
+// rows
 const box = $('joints');
-JOINTS.forEach((j, i) => {
-  const row = document.createElement('div'); row.className = 'jrow';
+J.forEach((j, i) => {
+  const row = document.createElement('div');
+  row.className = 'jrow';
   row.innerHTML =
-    `<div class="jname">${j[1]}<small>${j[0]}</small></div>` +
-    `<div class="bar"><div class="zero"></div>` +
-    `<div class="fill" id="f${i}"></div></div>` +
-    `<div class="jval" id="v${i}">0.00</div>`;
+    `<div class="jn">${j[0]}<i>${j[1]}</i></div>` +
+    `<div class="track" id="tr${i}"><div class="tick"></div>` +
+    `<div class="fill" id="f${i}"></div>` +
+    `<div class="ghost" id="g${i}"></div></div>` +
+    `<div class="jv" id="v${i}">0.00<em id="a${i}">0.00</em></div>`;
   box.appendChild(row);
-  const fill = row.querySelector('.bar');
-  fill.addEventListener('mousemove', e => {
-    if (e.buttons !== 1) return;
-    const r = fill.getBoundingClientRect();
-    const frac = (e.clientX - r.left) / r.width * 2 - 1;  // -1..1
-    selected = i;
-    ctrl[i] = Math.max(-j[2], Math.min(j[2], frac * j[2]));
-    render(); send();
-  });
-  fill.addEventListener('mousedown', e => { selected = i; });
-  fill.style.cursor = 'ew-resize';
+  const tr = row.querySelector('.track');
+  let dragging = false;
+  const setFromX = e => {
+    const r = tr.getBoundingClientRect();
+    const frac = (e.clientX - r.left) / r.width * 2 - 1;
+    cmd[i] = Math.max(-j[2], Math.min(j[2], frac * j[2]));
+    sel = i; draw(); send();
+  };
+  tr.addEventListener('mousedown', e => { dragging = true; setFromX(e); });
+  window.addEventListener('mousemove', e => { if (dragging) setFromX(e); });
+  window.addEventListener('mouseup', () => dragging = false);
+  tr.style.cursor = 'ew-resize';
 });
 
-function render() {
-  JOINTS.forEach((j, i) => {
-    const frac = Math.max(-1, Math.min(1, ctrl[i] / j[2]));
-    const f = $('f' + i);
-    if (frac >= 0) { f.classList.remove('neg');
-      f.style.left = '50%'; f.style.width = (frac * 50) + '%'; }
-    else { f.classList.add('neg');
-      f.style.left = (50 + frac * 50) + '%'; f.style.width = (-frac * 50) + '%'; }
-    $('v' + i).textContent = ctrl[i].toFixed(2);
+function draw() {
+  J.forEach((j, i) => {
+    const f = Math.max(-1, Math.min(1, cmd[i] / j[2]));
+    const el = $('f' + i);
+    if (f >= 0) { el.classList.remove('neg');
+      el.style.left = '50%'; el.style.width = (f * 50) + '%'; }
+    else { el.classList.add('neg');
+      el.style.left = (50 + f * 50) + '%'; el.style.width = (-f * 50) + '%'; }
+    $('v' + i).firstChild.nodeValue = cmd[i].toFixed(2);
+    $('v' + i).style.color = (i === sel) ? '#d0d0d0' : '#8ab4d8';
   });
-  $('cmdq').textContent = '[' + ctrl.map(x => x.toFixed(2)).join(', ') + ']'
-    + (pause ? '  ⏸ PAUSED' : '');
+  $('cmdq').textContent = '[' + cmd.map(x => x.toFixed(2)).join(', ') + ']'
+    + (pause ? '  [PAUSED]' : '');
 }
 
 async function send() {
   try {
     await fetch('/ctrl', { method:'POST',
       headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ctrl: ctrl, pause: pause}) });
+      body: JSON.stringify({ctrl: cmd, pause}) });
   } catch (e) {}
 }
 
-// SSE from native MuJoCo
-let es;
-function connect() {
-  es = new EventSource('/events');
-  es.onmessage = ev => {
-    const st = JSON.parse(ev.data);
-    $('simt').textContent = 't = ' + (st.t||0).toFixed(2) + ' s';
-    if (st.live) {
-      lastLive = performance.now();
-      if (!mirror) { mirror = true; setMode(true); }
-      // show ACTUAL qpos as read-only numbers (keep targets in ctrl[])
-      if (st.qpos && st.qpos.length >= 34) {
-        const names = JOINTS.map(j => j[0]);
-        // arm joints are last 6 of qpos
-      }
-    }
-  };
-  es.onerror = () => {};
-}
-function setMode(live) {
-  const c = $('chip');
-  c.className = 'chip ' + (live ? 'live' : 'local');
-  c.textContent = live ? 'LIVE · 原生联动' : 'LOCAL · 无原生';
-  $('mode').textContent = live ? '原生 MuJoCo（物理权威）' : '未连接原生窗口';
-}
-setInterval(() => {
-  if (mirror && performance.now() - lastLive > 2500) {
-    mirror = false; setMode(false);
-  }
-}, 1000);
-
-// actual qpos display: poll /events already carries qpos; mirror into bars as ghost?
-// Simple approach: actual values shown in stat line via second event field.
-let lastQ = null;
-const es2 = new EventSource('/events');
-es2.onmessage = ev => {
+// SSE state from native
+const es = new EventSource('/events');
+es.onmessage = ev => {
   const st = JSON.parse(ev.data);
-  if (st.qpos && st.qpos.length === 34) {
-    lastQ = st.qpos;
-    // arm qpos overlay: small text under each target
-    JOINTS.forEach((j, i) => {
-      const el = $('v' + i);
-      const actual = lastQ[28 + i];
-      el.title = '实际: ' + actual.toFixed(3) + ' rad';
-    });
-    $('simt').textContent =
-      't=' + (st.t||0).toFixed(2) + 's · 实际 ' +
-      [0,1,2,3,4,5].map(i => lastQ[28+i].toFixed(2)).join(' ');
+  $('clock').textContent = 't ' + (st.t || 0).toFixed(2) + 's';
+  if (st.live) {
+    lastLive = performance.now();
+    if (!live) { live = true; paintLink(); }
+    if (st.qpos && st.qpos.length === 34) {
+      let s = '';
+      J.forEach((j, i) => {
+        const a = st.qpos[28 + i];
+        $('a' + i).textContent = a.toFixed(2);
+        // ghost = actual position on track
+        const frac = Math.max(-1, Math.min(1, a / j[2]));
+        const g = $('g' + i);
+        g.style.left = (50 + frac * 50) + '%';
+        s += j[0] + '=' + a.toFixed(2) + ' ';
+      });
+      $('qdisp').textContent = s;
+      $('src').textContent = 'native mujoco @127.0.0.1:8765';
+    }
   }
 };
+function paintLink() {
+  $('dot').className = 'dot' + (live ? '' : ' off');
+  $('link').textContent = live ? 'LIVE' : 'NO SIG';
+}
+setInterval(() => {
+  if (live && performance.now() - lastLive > 2500) {
+    live = false; paintLink();
+    $('src').textContent = 'disconnected';
+  }
+  frames++;
+  const now = performance.now();
+  if (now - lastT > 500) {
+    fps = frames / ((now - lastT) / 1000);
+    $('fps').textContent = fps.toFixed(0) + ' Hz ui';
+    frames = 0; lastT = now;
+  }
+}, 500);
 
 // keyboard
 window.addEventListener('keydown', e => {
-  if (e.key >= '1' && e.key <= '6') { selected = +e.key - 1; return; }
-  const step = e.shiftKey ? 0.1 : 0.02;
-  const j = JOINTS[selected];
-  if (e.key === 'ArrowLeft')  { ctrl[selected] = Math.max(-j[2], ctrl[selected]-step); e.preventDefault(); }
-  if (e.key === 'ArrowRight') { ctrl[selected] = Math.min( j[2], ctrl[selected]+step); e.preventDefault(); }
-  if (e.key === 'ArrowUp')    { selected = Math.max(0, selected-1); return; }
-  if (e.key === 'ArrowDown')  { selected = Math.min(5, selected+1); return; }
-  render(); send();
+  if (e.key >= '1' && e.key <= '6') { sel = +e.key - 1; draw(); return; }
+  const step = (e.shiftKey ? 0.10 : 0.02);
+  const lim = J[sel][2];
+  if (e.key === 'ArrowLeft')  { cmd[sel] = Math.max(-lim, cmd[sel]-step); e.preventDefault(); }
+  if (e.key === 'ArrowRight') { cmd[sel] = Math.min( lim, cmd[sel]+step); e.preventDefault(); }
+  if (e.key === 'ArrowUp')    { sel = Math.max(0, sel-1); draw(); return; }
+  if (e.key === 'ArrowDown')  { sel = Math.min(5, sel+1); draw(); return; }
+  draw(); send();
 });
 
-// presets
-$('bHome').onclick = () => { ctrl = HOME.slice(); pause = false;
-  $('bPause').textContent = '暂停仿真'; render(); send(); };
+// macros
+$('bHome').onclick = () => { cmd = HOME.slice(); pause = false;
+  $('bPause').classList.remove('on'); $('bPause').textContent = 'pause';
+  draw(); send(); };
 $('bWave').onclick  = () => { waveT = 0; };
 $('bGrab').onclick  = () => { grabT = 0; };
 $('bPause').onclick = () => {
   pause = !pause;
-  $('bPause').textContent = pause ? '继续仿真' : '暂停仿真';
+  $('bPause').classList.toggle('on', pause);
+  $('bPause').textContent = pause ? 'resume' : 'pause';
   send();
 };
 setInterval(() => {
   if (waveT >= 0) {
     waveT += 0.05;
-    ctrl[0] = 0.9 * Math.sin(waveT * 2);
-    ctrl[3] = 0.6 * Math.sin(waveT * 4);
-    if (waveT > 6) { waveT = -1; ctrl[0] = 0; ctrl[3] = 0; }
-    render(); send();
+    cmd[0] = 0.9 * Math.sin(waveT * 2);
+    cmd[3] = 0.6 * Math.sin(waveT * 4);
+    if (waveT > 6) { waveT = -1; cmd[0] = 0; cmd[3] = 0; }
+    draw(); send();
   }
   if (grabT >= 0) {
     grabT += 0.05;
-    ctrl[5] = (Math.floor(grabT * 1.5) % 2) ? 0.05 : 1.6;
-    if (grabT > 4) { grabT = -1; ctrl[5] = 0; }
-    render(); send();
+    cmd[5] = (Math.floor(grabT * 1.5) % 2) ? 0.05 : 1.6;
+    if (grabT > 4) { grabT = -1; cmd[5] = 0; }
+    draw(); send();
   }
 }, 50);
 
-render();
-connect();
-setMode(false);
+draw(); paintLink();
 </script>
 </body>
 </html>

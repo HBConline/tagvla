@@ -18,3 +18,7 @@ paper/*.bbl
 paper/*.blg
 paper/*.out
 paper/figures/*.png
+
+# web viewer runtime (needed to clone-and-run)
+!web_viewer/vendor/
+!web_viewer/vendor/**
